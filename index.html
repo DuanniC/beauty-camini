@@ -1351,7 +1351,7 @@
             </div>
 
             <div style="display:flex; gap:10px;">
-              <button class="btn full" onclick="saveAppointment()">Salvar atendimento</button>
+              <button class="btn full" id="btnSaveAppointment" onclick="saveAppointment()">Salvar atendimento</button>
               <button class="btn secondary" onclick="cancelEdit()">Cancelar</button>
             </div>
           </div>
@@ -1887,7 +1887,11 @@
       updateFinalTotal();
     }
 
+    let savingAppointment = false;
+
     async function saveAppointment() {
+      if (savingAppointment) return;
+
       const clientName = document.getElementById("clientName")?.value.trim();
       const date = document.getElementById("clientDate")?.value;
       const time = document.getElementById("clientTime")?.value;
@@ -1897,6 +1901,16 @@
         alert(isPersonalCommitment ? "Preencha o compromisso, data e horário." : "Preencha nome, data, horário e pelo menos um procedimento.");
         return;
       }
+
+      const saveButton = document.getElementById("btnSaveAppointment");
+      savingAppointment = true;
+      if (saveButton) {
+        saveButton.disabled = true;
+        saveButton.dataset.originalText = saveButton.innerText;
+        saveButton.innerText = "Salvando...";
+      }
+
+      try {
 
       const proceduresPayload = isPersonalCommitment ? [] : selectedProceduresForm.map(item => ({ ...item, price: Number(item.price || 0) }));
       const total = isPersonalCommitment ? 0 : proceduresPayload.reduce((sum, item) => sum + Number(item.price || 0), 0);
@@ -1937,13 +1951,38 @@
         ? await db.from("schedules").update(payload).eq("id", editingId).select()
         : await db.from("schedules").insert(payload).select();
 
-      if (result.error) return showError(result.error);
+      if (result.error) { showError(result.error); return; }
 
       selectedDate = date;
       selectedAgendaMonth = date.slice(0, 7);
       clearForm();
-      await loadData();
+      await reloadSchedules();
       openPage("agenda");
+      } finally {
+        savingAppointment = false;
+        if (saveButton) {
+          saveButton.disabled = false;
+          saveButton.innerText = saveButton.dataset.originalText || "Salvar atendimento";
+        }
+      }
+    }
+
+    async function reloadSchedules() {
+      const schedulesResult = await db.from("schedules").select("*").order("date", { ascending: true }).order("time", { ascending: true });
+      if (schedulesResult.error) return showError(schedulesResult.error);
+
+      appointments = schedulesResult.data.map(item => ({
+        id: item.id,
+        clientName: item.client_name,
+        date: item.date,
+        time: String(item.time || "").slice(0, 5),
+        notes: item.notes || "",
+        appointmentType: item.appointment_type || "client",
+        procedures: item.procedures || [],
+        total: Number(item.total || 0)
+      }));
+
+      renderAll();
     }
 
     function editAppointment(id) {
