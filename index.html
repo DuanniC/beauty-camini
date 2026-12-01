@@ -934,7 +934,7 @@ const waOk=a=>{const n=waDigits(a.phone||phoneFor(a.clientName));return n.length
 function fixPhone(name){const c=clients.find(x=>normalizeText(fullName(x))===normalizeText(name));openClientSheet(c?c.id:null,false,name)}
 function waLink(a){
   const n=waDigits(a.phone||phoneFor(a.clientName));
-  const msg=`Confirmado! 💜💜💜\nDia: ${brDate(a.date)} ás ${a.time}\nEspero você!`;
+  const msg=`Confirmado! 💜💜💜\nDia: ${brDate(a.date)} ás ${a.time}`;
   return `https://wa.me/${n}?text=${encodeURIComponent(msg)}`;
 }
 function openClientSheet(id,fromForm,prefill){
