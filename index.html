@@ -16,7 +16,7 @@
   <title>Beauty Camini | Agenda da Sueli</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#f3f2ee;--card:#fff;--ink:#16141c;--mute:#6b6877;--line:#e4e1da;--accent:#6a5cc0;--lilac:#d9d1f2;--pink:#f3cdee;--yellow:#f1e36b;--mint:#cdebd8;--gray:#e6e4df;--red:#c0392b;--green:#1f9d55;--r:24px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;animation:none!important;transition:none!important;scroll-behavior:auto!important}
@@ -157,6 +157,14 @@ body.wiz-open{overflow:hidden}
 .wz-foot .wz-in{display:flex;gap:10px}.wz-foot .wz-in.col{flex-direction:column}
 .wz-foot .btn{min-height:60px;font-size:1.05rem;padding:0 12px}.wz-foot .btn.sec{flex:1}.wz-foot .btn:not(.sec){flex:2}.wz-foot .col .btn{flex:none}
 .wz-foot .btn.go{background:var(--accent)}.btn.off{opacity:.45}
+
+/* ===== Topo seguro (barra de status do celular) + listas simples ===== */
+.top{padding:calc(env(safe-area-inset-top,0px) + 22px) 16px 14px}
+.lrow{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}.lrow:last-child{border:0}
+.lrow>div{flex:1;min-width:0;overflow-wrap:anywhere}.lrow small{display:block;color:var(--mute);font-size:.8rem}
+.lrow .pv{flex:none;font-weight:800;white-space:nowrap}
+.lrow .btn{flex:none;min-height:44px;padding:0 18px}
+#clientsList .card{padding:6px 18px}
 </style>
 </head>
 <body>
@@ -215,24 +223,19 @@ body.wiz-open{overflow:hidden}
 <section id="page-clientes" class="page-section">
   <div class="card"><h3>Clientes</h3>
     <div class="note" id="clientsNote" style="display:none"></div>
-    <button class="btn full" onclick="openClientSheet()">＋ Cadastrar cliente</button>
-    <button class="btn sec full" onclick="importPrompt()" style="margin-top:10px">📥 Importar contatos</button>
+    <div class="row"><button class="btn" onclick="openClientSheet()">＋ Cadastrar</button><button class="btn sec" onclick="importPrompt()">📥 Importar</button></div>
     <input id="importFile" type="file" accept=".vcf,.csv,text/vcard,text/csv" hidden onchange="readImportFile(this)">
     <input id="clientsSearch" placeholder="🔍 Buscar cliente" oninput="renderClients()" style="margin-top:12px">
-    <p class="lbl" id="clientsSelInfo" style="margin:12px 0 0"></p>
-    <div class="selbar"><button class="btn sec" onclick="toggleSelAll()">☑ Marcar todas</button><button class="btn danger" onclick="askDeleteClients('sel')">Excluir marcadas</button><button class="btn danger" onclick="askDeleteClients('all')">Excluir todas</button></div></div>
+    <button class="wz-link" id="selToggle" onclick="toggleSelMode()" style="margin-top:6px">Selecionar várias</button>
+    <div id="selTools" style="display:none"><p class="lbl" id="clientsSelInfo" style="margin:4px 0 0"></p>
+    <div class="selbar"><button class="btn sec" onclick="toggleSelAll()">☑ Marcar todas</button><button class="btn danger" onclick="askDeleteClients('sel')">Excluir marcadas</button><button class="btn danger" onclick="askDeleteClients('all')">Excluir todas</button></div></div></div>
   <div id="clientsList"></div>
 </section>
 
 <section id="page-procedimentos" class="page-section">
   <div class="card"><h3>Procedimentos e valores</h3>
-    <div class="note">Ative “Valor editável” nos serviços que mudam de preço conforme a cliente, como progressiva e luzes.</div>
-    <div id="proceduresList"></div></div>
-  <div class="card"><h3>Adicionar procedimento</h3>
-    <div class="field"><label>Nome</label><input id="newProcedureName" placeholder="Novo procedimento"></div>
-    <div class="field"><label>Valor (R$)</label><input id="newProcedurePrice" type="number" inputmode="decimal" placeholder="0,00"></div>
-    <label class="tog" style="margin-bottom:12px"><input id="newProcedureEditable" type="checkbox"> Valor editável</label>
-    <button class="btn full" onclick="addProcedure()">＋ Adicionar</button></div>
+    <div id="proceduresList"></div>
+    <button class="btn full" onclick="openProcSheet()" style="margin-top:14px">＋ Novo procedimento</button></div>
 </section>
 
 <section id="page-financeiro" class="page-section">
@@ -317,17 +320,14 @@ let editingId=null,selectedProceduresForm=[],isPersonalCommitment=false,formClie
         return;
       }
 
-      const proceduresResult = await db.from("procedures").select("*").order("name", { ascending: true });
+      // Só o necessário para a Agenda, tudo ao mesmo tempo. Os dados da Sueli carregam ao abrir a aba.
+      const [proceduresResult, schedulesResult] = await Promise.all([
+        db.from("procedures").select("*").order("name", { ascending: true }),
+        db.from("schedules").select("*").order("date", { ascending: true }).order("time", { ascending: true }),
+        loadClients()
+      ]);
       if (proceduresResult.error) return showError(proceduresResult.error);
-
-      const schedulesResult = await db.from("schedules").select("*").order("date", { ascending: true }).order("time", { ascending: true });
       if (schedulesResult.error) return showError(schedulesResult.error);
-
-      const representativeResult = await db.from("controle_representante_sueli").select("*").order("data_compra", { ascending: false }).order("id", { ascending: false });
-      if (representativeResult.error) return showError(representativeResult.error);
-
-      const representativePaymentsResult = await db.from("controle_representante_sueli_pagamentos").select("*").order("data_pagamento", { ascending: false }).order("id", { ascending: false });
-      if (representativePaymentsResult.error) return showError(representativePaymentsResult.error);
 
       procedures = proceduresResult.data.map(item => ({
         id: item.id,
@@ -336,25 +336,39 @@ let editingId=null,selectedProceduresForm=[],isPersonalCommitment=false,formClie
         variablePrice: Boolean(item.variable_price)
       }));
 
-      appointments = schedulesResult.data.map(item => ({
-        id: item.id,
-        clientName: item.client_name,
-        date: item.date,
-        time: String(item.time || "").slice(0, 5),
-        notes: item.notes || "",
-        appointmentType: item.appointment_type || "client",
-        procedures: item.procedures || [],
-        total: Number(item.total || 0)
-      }));
+      appointments = schedulesResult.data.map(mapAppt);
+      renderAll();
+    }
 
-      representativePayments = representativePaymentsResult.data.map(item => ({
+    const mapAppt = item => ({
+      id: item.id,
+      clientName: item.client_name,
+      date: item.date,
+      time: String(item.time || "").slice(0, 5),
+      notes: item.notes || "",
+      appointmentType: item.appointment_type || "client",
+      procedures: item.procedures || [],
+      total: Number(item.total || 0)
+    });
+
+    let repLoaded = false;
+    async function loadRepData() {
+      if (!SUPABASE_CONFIGURADO || repLoaded) return;
+      const [itemsResult, paymentsResult] = await Promise.all([
+        db.from("controle_representante_sueli").select("*").order("data_compra", { ascending: false }).order("id", { ascending: false }),
+        db.from("controle_representante_sueli_pagamentos").select("*").order("data_pagamento", { ascending: false }).order("id", { ascending: false })
+      ]);
+      if (itemsResult.error) return showError(itemsResult.error);
+      if (paymentsResult.error) return showError(paymentsResult.error);
+
+      representativePayments = paymentsResult.data.map(item => ({
         id: item.id,
         itemId: Number(item.item_id),
         value: Number(item.valor_pago || 0),
         paymentDate: item.data_pagamento || ""
       }));
 
-      representativeItems = representativeResult.data.map(item => ({
+      representativeItems = itemsResult.data.map(item => ({
         id: item.id,
         description: item.produto_descricao || "",
         value: Number(item.valor_comprado || 0),
@@ -362,9 +376,8 @@ let editingId=null,selectedProceduresForm=[],isPersonalCommitment=false,formClie
         year: Number(item.data_compra ? item.data_compra.slice(0, 4) : item.ano || new Date().getFullYear()),
         payments: representativePayments.filter(payment => Number(payment.itemId) === Number(item.id))
       }));
-
-      await loadClients();
-      renderAll();
+      repLoaded = true;
+      if ($("page-sueli").classList.contains("active")) renderRepresentativeControl();
     }
     function normalizeText(value) {
       return String(value || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -408,91 +421,73 @@ let editingId=null,selectedProceduresForm=[],isPersonalCommitment=false,formClie
       const schedulesResult = await db.from("schedules").select("*").order("date", { ascending: true }).order("time", { ascending: true });
       if (schedulesResult.error) return showError(schedulesResult.error);
 
-      appointments = schedulesResult.data.map(item => ({
-        id: item.id,
-        clientName: item.client_name,
-        date: item.date,
-        time: String(item.time || "").slice(0, 5),
-        notes: item.notes || "",
-        appointmentType: item.appointment_type || "client",
-        procedures: item.procedures || [],
-        total: Number(item.total || 0)
-      }));
-
+      appointments = schedulesResult.data.map(mapAppt);
       renderAll();
     }
     async function deleteAppointment(id) {
       if (!confirm("Deseja excluir este item?")) return;
 
-      if (!SUPABASE_CONFIGURADO) {
-        appointments = appointments.filter(item => Number(item.id) !== Number(id));
-        renderAll();
-        return;
+      if (SUPABASE_CONFIGURADO) {
+        const result = await db.from("schedules").delete().eq("id", id);
+        if (result.error) return showError(result.error);
       }
-
-      const result = await db.from("schedules").delete().eq("id", id);
-      if (result.error) return showError(result.error);
-      await loadData();
-    }
-    async function updateProcedure(id, field, value) {
-      if (!SUPABASE_CONFIGURADO) {
-        procedures = procedures.map(item => {
-          if (Number(item.id) !== Number(id)) return item;
-          const localField = field === "variable_price" ? "variablePrice" : field;
-          return { ...item, [localField]: localField === "price" ? Number(value || 0) : value };
-        });
-        renderAll();
-        return;
-      }
-
-      const payload = {};
-      payload[field] = field === "price" ? Number(value || 0) : value;
-      const result = await db.from("procedures").update(payload).eq("id", id).select();
-      if (result.error) return showError(result.error);
-      await loadData();
+      appointments = appointments.filter(item => Number(item.id) !== Number(id));
+      renderAll();
     }
 
-    async function addProcedure() {
-      const name = document.getElementById("newProcedureName")?.value.trim();
-      const price = Number(document.getElementById("newProcedurePrice")?.value || 0);
-      const variablePrice = document.getElementById("newProcedureEditable")?.checked || false;
+    function openProcSheet(id) {
+      const p = procedures.find(x => String(x.id) === String(id)) || { name: "", price: "", variablePrice: false };
+      openSheet(`<h3>${id ? "Editar procedimento" : "Novo procedimento"}</h3>
+      <div class="field"><label>Nome</label><input id="pName" value="${esc(p.name)}" autocomplete="off" placeholder="Ex: Escova"></div>
+      <div class="field"><label>Valor (R$)</label><input id="pPrice" type="number" inputmode="decimal" step="0.01" value="${esc(p.price)}" placeholder="0,00"></div>
+      <label class="tog" style="margin-bottom:12px"><input id="pVar" type="checkbox" ${p.variablePrice ? "checked" : ""}> Valor editável</label>
+      <button class="btn full" onclick="saveProc(${id ? `'${esc(id)}'` : "null"})">Salvar</button>
+      ${id ? `<button class="btn danger full" onclick="closeSheet();removeProcedure('${esc(id)}')">Excluir</button>` : ""}
+      <button class="btn sec full" onclick="closeSheet()">Cancelar</button>`);
+      if (!id) setTimeout(() => $("pName")?.focus(), 50);
+    }
 
-      if (!name || !price) {
+    async function saveProc(id) {
+      const name = $("pName").value.trim();
+      const rawPrice = String($("pPrice").value).trim().replace(",", ".");
+      const price = Number(rawPrice);
+      const variablePrice = $("pVar").checked;
+      if (!name || rawPrice === "" || isNaN(price) || price < 0) {
         alert("Preencha o nome e o valor do procedimento.");
         return;
       }
 
-      if (!SUPABASE_CONFIGURADO) {
-        procedures.push({ id: Date.now(), name, price, variablePrice });
-        document.getElementById("newProcedureName").value = "";
-        document.getElementById("newProcedurePrice").value = "";
-        document.getElementById("newProcedureEditable").checked = false;
-        renderAll();
-        return;
+      let newId = id;
+      if (SUPABASE_CONFIGURADO) {
+        const payload = { name, price, variable_price: variablePrice };
+        const result = id
+          ? await db.from("procedures").update(payload).eq("id", id).select()
+          : await db.from("procedures").insert(payload).select();
+        if (result.error) return showError(result.error);
+        if (!id) newId = result.data?.[0]?.id;
       }
 
-      const result = await db.from("procedures").insert({ name, price, variable_price: variablePrice }).select();
-      if (result.error) return showError(result.error);
-
-      document.getElementById("newProcedureName").value = "";
-      document.getElementById("newProcedurePrice").value = "";
-      document.getElementById("newProcedureEditable").checked = false;
-      await loadData();
+      if (id) {
+        procedures = procedures.map(item => String(item.id) === String(id) ? { ...item, name, price, variablePrice } : item);
+      } else {
+        procedures.push({ id: newId ?? Date.now(), name, price, variablePrice });
+      }
+      procedures.sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+      closeSheet();
+      toast("Procedimento salvo");
+      renderAll();
     }
 
     async function removeProcedure(id) {
       if (!confirm("Deseja remover este procedimento?")) return;
 
-      if (!SUPABASE_CONFIGURADO) {
-        procedures = procedures.filter(item => Number(item.id) !== Number(id));
-        selectedProceduresForm = selectedProceduresForm.filter(item => Number(item.id) !== Number(id));
-        renderAll();
-        return;
+      if (SUPABASE_CONFIGURADO) {
+        const result = await db.from("procedures").delete().eq("id", id);
+        if (result.error) return showError(result.error);
       }
-
-      const result = await db.from("procedures").delete().eq("id", id);
-      if (result.error) return showError(result.error);
-      await loadData();
+      procedures = procedures.filter(item => String(item.id) !== String(id));
+      selectedProceduresForm = selectedProceduresForm.filter(item => String(item.id) !== String(id));
+      renderAll();
     }
     function formatDateBR(dateString) {
       if (!dateString) return "-";
@@ -687,7 +682,6 @@ async function addRepresentativeItem() {
       selectedRepresentativeYear = year;
       setupRepresentativeYears();
       renderRepresentativeControl();
-      loadData();
     }
 
     function getRepresentativePaidTotal(item) {
@@ -775,7 +769,9 @@ async function saveRepresentativePaymentModal() {
       item_id: representativePaymentItemId,
       valor_pago: paymentValue,
       data_pagamento: paymentDate
-    });
+    })
+    .select()
+    .single();
 
   if (result.error) {
     showError(result.error);
@@ -783,7 +779,7 @@ async function saveRepresentativePaymentModal() {
   }
 
   const newPayment = {
-    id: Date.now(),
+    id: result.data.id,
     itemId: Number(representativePaymentItemId),
     value: paymentValue,
     paymentDate
@@ -799,7 +795,6 @@ async function saveRepresentativePaymentModal() {
   closeRepresentativePaymentModal();
   setupRepresentativeYears();
   renderRepresentativeControl();
-  loadData();
 }
 
     async function undoRepresentativePayment(id) {
@@ -827,7 +822,6 @@ async function saveRepresentativePaymentModal() {
         : item
       );
       renderRepresentativeControl();
-      loadData();
     }
 
     async function deleteRepresentativeItem(id) {
@@ -845,7 +839,6 @@ async function saveRepresentativePaymentModal() {
       representativePayments = representativePayments.filter(payment => Number(payment.itemId) !== Number(id));
       setupRepresentativeYears();
       renderRepresentativeControl();
-      loadData();
     }
 
 function toast(t){const e=document.createElement("div");e.className="toast";e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),2500)}
@@ -862,6 +855,7 @@ function openPage(page){
   $("pageTitle").innerText=t[page]||"";
   $("btn-novo").style.display=(page==="novo")?"none":"";
   window.scrollTo(0,0);renderAll();
+  if(page==="sueli")loadRepData();
 }
 function newAppointment(){wizOpen()}
 
@@ -907,11 +901,11 @@ function renderAgenda(){
 }
 function openAppt(id){
   const a=appointments.find(x=>Number(x.id)===Number(id));if(!a)return;
-  const p=a.appointmentType==="personal",ph=phoneFor(a.clientName);
+  const p=a.appointmentType==="personal",ph=waOk(a);
   openSheet(`<h3>${esc(a.clientName)}</h3><p class="lbl">${brDate(a.date)} às ${a.time}</p>
   <div>${p?`<span class="chip">Compromisso pessoal</span>`:a.procedures.map(x=>`<span class="chip">${esc(x.name)} · ${formatMoney(x.price)}</span>`).join("")}</div>
   ${a.notes?`<p>Obs: ${esc(a.notes)}</p>`:""}<p class="big">${p?"Sem valor":formatMoney(a.total)}</p>
-  ${!p&&ph?`<a class="btn green full" target="_blank" rel="noopener" href="${waLink(a)}">Enviar confirmação no WhatsApp</a>`:""}
+  ${!p&&ph?`<a class="btn green full" target="_blank" rel="noopener" href="${waLink(a)}">Enviar confirmação pelo WhatsApp</a>`:""}
   <button class="btn sec full" onclick="closeSheet();editAppointment(${a.id})">Editar</button>
   <button class="btn danger full" onclick="closeSheet();deleteAppointment(${a.id})">Excluir</button>
   <button class="btn full" style="background:var(--gray);color:var(--ink)" onclick="closeSheet()">Fechar</button>`);
@@ -935,8 +929,11 @@ function allClients(){
   return [...clients,...old].sort((a,b)=>fullName(a).localeCompare(fullName(b),"pt-BR"));
 }
 function phoneFor(name){const c=clients.find(x=>normalizeText(fullName(x))===normalizeText(name));return c?.phone||""}
+const waDigits=raw=>{let n=String(raw||"").replace(/\D/g,"").replace(/^0+/,"");if(!n)return "";if(n.length<=11)n="55"+n;return n};
+const waOk=a=>{const n=waDigits(a.phone||phoneFor(a.clientName));return n.length>=12&&n.length<=13};
+function fixPhone(name){const c=clients.find(x=>normalizeText(fullName(x))===normalizeText(name));openClientSheet(c?c.id:null,false,name)}
 function waLink(a){
-  let n=phoneFor(a.clientName).replace(/\D/g,"");if(n.length<=11)n="55"+n;
+  const n=waDigits(a.phone||phoneFor(a.clientName));
   const msg=`Confirmado! 💜💜💜\nSeu atendimento está agendado!\nProcedimento: ${a.procedures.map(p=>p.name).join(", ")}\nData: ${brDate(a.date)}\nHorário: ${a.time}\nEspero você!`;
   return `https://wa.me/${n}?text=${encodeURIComponent(msg)}`;
 }
@@ -947,12 +944,14 @@ function openClientSheet(id,fromForm,prefill){
   <div class="field"><label>Sobrenome</label><input id="cLast" value="${esc(c.last)}" autocomplete="off"></div>
   <div class="field"><label>WhatsApp (com DDD)</label><input id="cPhone" type="tel" inputmode="tel" placeholder="(31) 99999-9999" value="${esc(c.phone)}"></div>
   <button class="btn full" onclick="saveClient(${id?`'${id}'`:"null"},${!!fromForm})">Salvar cliente</button>
+  ${id?`<button class="btn danger full" onclick="closeSheet();askDeleteClients('one','r:${esc(id)}')">Excluir cliente</button>`:""}
   <button class="btn sec full" onclick="closeSheet()">Cancelar</button>`);
   setTimeout(()=>$("cFirst")?.focus(),50);
 }
 async function saveClient(id,fromForm){
   const first=$("cFirst").value.trim(),last=$("cLast").value.trim(),phone=$("cPhone").value.trim();
   if(!first||!phone){alert("Preencha o nome e o WhatsApp.");return}
+  const nd=waDigits(phone).length;if(nd<12||nd>13){alert("Confira o WhatsApp: informe somente o número com DDD, por exemplo (31) 99999-9999.");return}
   const nn=normalizeText(`${first} ${last}`);hidden.delete(nn);saveHidden();
   if(clients.some(c=>String(c.id)!==String(id)&&normalizeText(fullName(c))===nn)){alert("Já existe uma cliente cadastrada com esse nome.");return}
   if(!clientsLocal){
@@ -966,9 +965,10 @@ async function saveClient(id,fromForm){
   }
   closeSheet();toast("Cliente salva");
   if(fromForm){formClient=`${first} ${last}`.trim();pickClient(formClient)}
-  renderAll();
+  renderAll();if(wiz.open&&wiz.step===6)wizRender();
 }
-let selClients=new Set(),pendingDel=[];
+let selClients=new Set(),pendingDel=[],selMode=false;
+function toggleSelMode(){selMode=!selMode;if(!selMode)selClients.clear();renderClients()}
 const cKey=c=>c.legacy?"n:"+normalizeText(fullName(c)):"r:"+c.id;
 function visibleClients(){const q=normalizeText($("clientsSearch").value);return allClients().filter(c=>!q||normalizeText(fullName(c)).includes(q))}
 function toggleSel(k,on){on?selClients.add(k):selClients.delete(k);renderClients()}
@@ -994,11 +994,14 @@ function renderClients(){
   const box=$("clientsList");if(!box)return;
   const note=$("clientsNote");note.style.display=clientsLocal?"block":"none";
   note.innerText="As clientes estão salvas só neste aparelho. Crie a tabela “clients” no Supabase para salvar na nuvem.";
-  const l=visibleClients(),vis=new Set(allClients().map(cKey));selClients.forEach(k=>{if(!vis.has(k))selClients.delete(k)});
-  const n=selClients.size;$("clientsSelInfo").innerText=n?`${n} marcada${n===1?"":"s"}`:"Marque as clientes para excluir várias de uma vez";
-  box.innerHTML=l.length?l.map(c=>{const k=esc(cKey(c));return `<div class="item card" style="margin:0 0 10px"><label class="chk"><input type="checkbox" data-k="${k}" ${selClients.has(cKey(c))?"checked":""} onchange="toggleSel(this.dataset.k,this.checked)"></label>
-  <div><b>${esc(fullName(c))}</b><small>${c.phone?esc(c.phone):"Sem WhatsApp cadastrado"}</small></div>
-  <div class="acts">${c.legacy?`<button class="btn sec" data-n="${esc(c.first)}" onclick="openClientSheet(null,false,this.dataset.n)">Adicionar WhatsApp</button>`:`<button class="btn sec" onclick="openClientSheet('${c.id}')">Editar</button>`}<button class="btn danger" data-k="${k}" onclick="askDeleteClients('one',this.dataset.k)">Excluir</button></div></div>`}).join(""):`<div class="empty">Nenhuma cliente encontrada.</div>`;
+  const q=normalizeText($("clientsSearch").value),all=allClients(),l=all.filter(c=>!q||normalizeText(fullName(c)).includes(q));
+  const vis=new Set(all.map(cKey));selClients.forEach(k=>{if(!vis.has(k))selClients.delete(k)});
+  $("selTools").style.display=selMode?"block":"none";
+  $("selToggle").innerText=selMode?"Concluir seleção":"Selecionar várias";
+  const n=selClients.size;$("clientsSelInfo").innerText=n?`${n} marcada${n===1?"":"s"}`:"Marque as clientes que deseja excluir";
+  box.innerHTML=l.length?`<div class="card">`+l.map(c=>{const k=esc(cKey(c));
+    const act=selMode?"":(c.legacy?`<button class="btn sec" data-n="${esc(c.first)}" onclick="openClientSheet(null,false,this.dataset.n)">Editar</button>`:`<button class="btn sec" onclick="openClientSheet('${c.id}')">Editar</button>`);
+    return `<div class="lrow">${selMode?`<label class="chk"><input type="checkbox" data-k="${k}" ${selClients.has(cKey(c))?"checked":""} onchange="toggleSel(this.dataset.k,this.checked)"></label>`:""}<div><b>${esc(fullName(c))}</b></div>${act}</div>`}).join("")+`</div>`:`<div class="empty">Nenhuma cliente encontrada.</div>`;
 }
 
 /* ---------- Formulário de atendimento ---------- */
@@ -1116,19 +1119,16 @@ async function saveAppointment(){
   if(!wasEditing&&r.data?.[0]){appointments=appointments.map(a=>a.id===tmpId?{...a,id:r.data[0].id}:a);renderAgenda()}
 }
 function showConfirm(rec){
-  const ph=phoneFor(rec.clientName);
+  const ph=waOk(rec);
   openSheet(`<h3>✓ Atendimento salvo!</h3><p><b>${esc(rec.clientName)}</b><br>${brDate(rec.date)} às ${rec.time}<br>${rec.procedures.map(p=>esc(p.name)).join(", ")}</p>
-  ${ph?`<a class="btn green full" target="_blank" rel="noopener" href="${waLink(rec)}" onclick="setTimeout(closeSheet,400)">Enviar confirmação no WhatsApp</a>`:`<div class="note">Esta cliente não tem WhatsApp cadastrado.</div><button class="btn full" data-n="${esc(rec.clientName)}" onclick="openClientSheet(null,false,this.dataset.n)">Cadastrar WhatsApp</button>`}
+  ${ph?`<a class="btn green full" target="_blank" rel="noopener" href="${waLink(rec)}" onclick="setTimeout(closeSheet,400)">Enviar confirmação pelo WhatsApp</a>`:`<div class="note">Esta cliente não tem WhatsApp cadastrado.</div><button class="btn full" data-n="${esc(rec.clientName)}" onclick="fixPhone(this.dataset.n)">Cadastrar WhatsApp</button>`}
   <button class="btn sec full" onclick="closeSheet()">Fechar</button>`);
 }
 
 /* ---------- Procedimentos, Financeiro, Sueli (telas) ---------- */
 function renderProceduresList(){
   const l=$("proceduresList");if(!l)return;
-  l.innerHTML=procedures.map(i=>`<div class="pr-row"><div><label class="lbl">Nome</label><input value="${esc(i.name)}" onchange="updateProcedure(${i.id},'name',this.value)"></div>
-  <div><label class="lbl">Valor (R$)</label><input type="number" inputmode="decimal" value="${i.price}" onchange="updateProcedure(${i.id},'price',this.value)"></div>
-  <label class="tog"><input type="checkbox" ${i.variablePrice?"checked":""} onchange="updateProcedure(${i.id},'variable_price',this.checked)"> Valor editável</label>
-  <button class="btn danger" onclick="removeProcedure(${i.id})">Excluir</button></div>`).join("");
+  l.innerHTML=procedures.length?procedures.map(i=>`<div class="lrow"><div><b>${esc(i.name)}</b>${i.variablePrice?`<small>Valor editável</small>`:""}</div><span class="pv">${formatMoney(i.price)}</span><button class="btn sec" onclick="openProcSheet('${esc(i.id)}')">Editar</button></div>`).join(""):`<div class="empty">Nenhum procedimento cadastrado.</div>`;
 }
 function changeSelectedMonth(){selectedMonth=$("selectedMonth").value;renderFinancial()}
 function renderFinancial(){
@@ -1151,8 +1151,13 @@ function renderRepresentativeControl(){
 }
 function renderAll(){
   if(!$("selectedMonth"))return;
-  renderAgenda();renderClients();renderProceduresList();renderFinancial();renderRepresentativeControl();
-  if($("page-novo").classList.contains("active")){renderClientPicker();renderProcGrid();renderSelectedProcedures();renderSlots()}
+  const pg=(document.querySelector(".page-section.active")||{}).id;
+  if(pg==="page-agenda")renderAgenda();
+  else if(pg==="page-clientes")renderClients();
+  else if(pg==="page-procedimentos")renderProceduresList();
+  else if(pg==="page-financeiro")renderFinancial();
+  else if(pg==="page-sueli")renderRepresentativeControl();
+  else if(pg==="page-novo"){renderClientPicker();renderProcGrid();renderSelectedProcedures();renderSlots()}
 }
 
 /* ---------- Importar contatos ---------- */
@@ -1182,7 +1187,7 @@ function parseVcf(t){
 function csvRows(t){const rows=[];let r=[],c="",q=false;for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch==='"'){if(t[i+1]==='"'){c+='"';i++}else q=false}else c+=ch}else if(ch==='"')q=true;else if(ch===","||ch===";"){r.push(c);c=""}else if(ch==="\n"){r.push(c);rows.push(r);r=[];c=""}else if(ch!=="\r")c+=ch}r.push(c);rows.push(r);return rows}
 function parseCsv(t){
   const rows=csvRows(t),h=(rows[0]||[]).map(x=>normalizeText(x));
-  const fi=h.findIndex(x=>["first name","given name","nome","name"].includes(x)),li=h.findIndex(x=>["last name","family name","sobrenome"].includes(x)),pi=h.findIndex(x=>/phone.*value|telefone|celular|^phone|whatsapp/.test(x));
+  const fi=h.findIndex(x=>["first name","given name","nome","name"].includes(x)),li=h.findIndex(x=>["last name","family name","sobrenome"].includes(x)),pi=(i=>i>=0?i:h.findIndex(x=>/telefone|celular|^phone|whatsapp/.test(x)))(h.findIndex(x=>/phone.*value/.test(x)));
   if(fi<0||pi<0)return [];
   return rows.slice(1).map(r=>mkContact(`${r[fi]||""} ${li>=0?r[li]||"":""}`,r[pi])).filter(Boolean);
 }
@@ -1247,7 +1252,6 @@ function wizConfirm(){
   if(wiz.busy)return;
   if(!formClient||!wiz.date||!wiz.time||!selectedProceduresForm.length){toast("Faltou alguma informação");return}
   wiz.busy=true;$("clientDate").value=wiz.date;$("clientTime").value=wiz.time;
-  if(phoneFor(formClient)){try{window.open(waLink({clientName:formClient,date:wiz.date,time:wiz.time,procedures:selectedProceduresForm}),"_blank")}catch(e){}}
   saveAppointment();
 }
 function wizDone(rec){wiz.rec=rec;wiz.busy=false;wiz.step=6;wizRender(true)}
@@ -1288,10 +1292,10 @@ function wizRender(reset){
     <textarea rows="2" placeholder="Observação (opcional)" oninput="$('clientNotes').value=this.value">${esc($("clientNotes").value)}</textarea>`;
     f=`<button class="btn green" onclick="wizConfirm()">✓ Confirmar agendamento</button><button class="btn sec" onclick="wizGo(4)">‹ Voltar para editar</button>`;col=true;
   }else{
-    const r=wiz.rec,ph=phoneFor(r.clientName);
+    const r=wiz.rec,ph=waOk(r);
     h=`<div class="wz-ok">💜</div><h2>Agendamento confirmado com sucesso! 💜</h2><div class="wz-card" style="margin:16px 0 12px"><div class="wz-r"><span>👤 Cliente</span><b>${esc(r.clientName)}</b></div><div class="wz-r"><span>📅 Data e horário</span><b>${whenText(r.date,r.time)}</b></div>${r.procedures.map(i=>`<div class="wz-r"><b>${esc(i.name)}</b><b style="flex:none">${formatMoney(i.price)}</b></div>`).join("")}<div class="wz-r"><b>Total</b><b style="flex:none">${formatMoney(r.total)}</b></div></div>
-    ${ph?`<p class="wz-sub">O WhatsApp abre com a mensagem pronta: é só tocar em enviar. Se não abriu, use o botão verde.</p>`:`<div class="note">Esta cliente não tem WhatsApp cadastrado.</div>`}`;
-    f=(ph?`<a class="btn green" target="_blank" rel="noopener" href="${waLink(r)}">💬 Enviar confirmação no WhatsApp</a>`:`<button class="btn go" data-n="${esc(r.clientName)}" onclick="openClientSheet(null,false,this.dataset.n)">Cadastrar WhatsApp</button>`)+`<button class="btn sec" onclick="wizClose()">Voltar para a agenda</button>`;col=true;
+    ${ph?`<p class="wz-sub">Agendamento salvo. Se quiser, avise a cliente pelo WhatsApp com a mensagem pronta.</p>`:`<div class="note">Esta cliente não tem WhatsApp cadastrado.</div>`}`;
+    f=(ph?`<a class="btn green" target="_blank" rel="noopener" href="${waLink(r)}">💬 Enviar confirmação pelo WhatsApp</a>`:`<button class="btn go" data-n="${esc(r.clientName)}" onclick="fixPhone(this.dataset.n)">Cadastrar WhatsApp</button>`)+`<button class="btn sec" onclick="wizClose()">Voltar para a agenda</button>`;col=true;
   }
   const prog=WZ_STEPS.map((n,i)=>`<div class="wz-s ${s===6||i+1<s?"ok":i+1===s?"now":""}" style="flex:${i===3?1.7:1}"><div></div><span>${n}</span></div>`).join("");
   el.innerHTML=`<div class="wz-in"><div class="wz-top"><span>${s===6?"Tudo pronto!":`Passo ${s} de 5`}</span><button class="wz-x" aria-label="Fechar" onclick="wizCancel()">✕</button></div><div class="wz-prog">${prog}</div></div><div class="wz-body"><div class="wz-in">${h}</div></div><div class="wz-foot"><div class="wz-in ${col?"col":""}">${f}</div></div>`;
