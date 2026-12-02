@@ -121,7 +121,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 button,.mc,.wz-slot,.wz-pc,.cl{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 input,select,textarea{font-size:max(16px,1rem)}
 /* ===== Assistente de novo agendamento ===== */
-#wiz{display:none;position:fixed;inset:0;z-index:30;background:var(--bg);flex-direction:column;overscroll-behavior:contain}
+#wiz,#lan,#pw{display:none;position:fixed;inset:0;z-index:30;background:var(--bg);flex-direction:column;overscroll-behavior:contain}
 body.wiz-open{overflow:hidden}
 .wz-in{width:100%;max-width:560px;margin:0 auto;padding:0 16px}
 .wz-top{display:flex;align-items:center;justify-content:space-between;padding-top:calc(12px + env(safe-area-inset-top));font-weight:800}
@@ -165,6 +165,22 @@ body.wiz-open{overflow:hidden}
 .lrow .pv{flex:none;font-weight:800;white-space:nowrap}
 .lrow .btn{flex:none;min-height:44px;padding:0 18px}
 #clientsList .card{padding:6px 18px}
+
+/* ===== Telas iniciais simples (poucas opções, botões grandes) ===== */
+.hub-lead{font-weight:800;font-size:1.3rem;margin:4px 2px 14px}
+.hub{display:grid;gap:14px}
+.hub-btn{display:flex;align-items:center;gap:16px;width:100%;text-align:left;min-height:96px;padding:18px 20px;border-radius:var(--r);background:#fff;color:var(--ink)}
+.hub-btn .hi{width:60px;height:60px;border-radius:20px;display:grid;place-items:center;font-size:2rem;background:var(--lilac);flex:none}
+.hub-btn>span:last-child{min-width:0}
+.hub-btn b{display:block;font-size:1.25rem}
+.hub-btn small{display:block;color:var(--mute);font-size:.95rem;margin-top:2px}
+.hub-btn:nth-child(2) .hi{background:var(--pink)}
+.hub-btn:nth-child(3) .hi{background:var(--mint)}
+.hub-btn.pri{background:var(--ink);color:#fff}.hub-btn.pri small{color:#d0cdd8}.hub-btn.pri .hi{background:var(--yellow)}
+.subbar{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.subbar b{font-size:1.25rem}
+.subbar .btn{min-height:54px;padding:0 20px}
+.big-in{font-size:1.8rem;text-align:center;min-height:68px;font-weight:800}
 </style>
 </head>
 <body>
@@ -221,21 +237,43 @@ body.wiz-open{overflow:hidden}
 </section>
 
 <section id="page-clientes" class="page-section">
-  <div class="card"><h3>Clientes</h3>
-    <div class="note" id="clientsNote" style="display:none"></div>
-    <div class="row"><button class="btn" onclick="openClientSheet()">＋ Cadastrar</button><button class="btn sec" onclick="importPrompt()">📥 Importar</button></div>
-    <input id="importFile" type="file" accept=".vcf,.csv,text/vcard,text/csv" hidden onchange="readImportFile(this)">
-    <input id="clientsSearch" placeholder="🔍 Buscar cliente" oninput="renderClients()" style="margin-top:12px">
-    <button class="wz-link" id="selToggle" onclick="toggleSelMode()" style="margin-top:6px">Selecionar várias</button>
-    <div id="selTools" style="display:none"><p class="lbl" id="clientsSelInfo" style="margin:4px 0 0"></p>
-    <div class="selbar"><button class="btn sec" onclick="toggleSelAll()">☑ Marcar todas</button><button class="btn danger" onclick="askDeleteClients('sel')">Excluir marcadas</button><button class="btn danger" onclick="askDeleteClients('all')">Excluir todas</button></div></div></div>
-  <div id="clientsList"></div>
+  <div class="note" id="clientsNote" style="display:none"></div>
+  <input id="importFile" type="file" accept=".vcf,.csv,text/vcard,text/csv" hidden onchange="readImportFile(this)">
+  <div id="clientsHome">
+    <p class="hub-lead">O que você deseja fazer?</p>
+    <div class="hub">
+      <button class="hub-btn" onclick="clientsGo('all')"><span class="hi">👥</span><span><b>Ver todos</b><small>Lista completa de clientes</small></span></button>
+      <button class="hub-btn" onclick="clientsGo('search')"><span class="hi">🔍</span><span><b>Buscar</b><small>Encontrar uma cliente pelo nome</small></span></button>
+      <button class="hub-btn" onclick="importPrompt()"><span class="hi">📥</span><span><b>Importar</b><small>Trazer contatos do celular</small></span></button>
+      <button class="hub-btn pri" onclick="openClientSheet()"><span class="hi">＋</span><span><b>Novo cliente</b><small>Cadastrar uma nova cliente</small></span></button>
+    </div>
+  </div>
+  <div id="clientsSub" style="display:none">
+    <div class="subbar"><button class="btn sec" onclick="clientsGo('home')">‹ Voltar</button><b id="clientsSubTitle"></b></div>
+    <div id="clientsSearchBox" style="display:none;margin-bottom:12px"><input id="clientsSearch" placeholder="🔍 Digite o nome da cliente" oninput="renderClients()" autocomplete="off"></div>
+    <div id="clientsAllTools" style="display:none">
+      <button class="wz-link" id="selToggle" onclick="toggleSelMode()" style="margin:0 0 6px">Selecionar várias</button>
+      <div id="selTools" style="display:none"><p class="lbl" id="clientsSelInfo" style="margin:4px 0 0"></p>
+      <div class="selbar" style="margin-bottom:12px"><button class="btn sec" onclick="toggleSelAll()">☑ Marcar todas</button><button class="btn danger" onclick="askDeleteClients('sel')">Excluir marcadas</button><button class="btn danger" onclick="askDeleteClients('all')">Excluir todas</button></div></div>
+    </div>
+    <div id="clientsList"></div>
+  </div>
 </section>
 
 <section id="page-procedimentos" class="page-section">
-  <div class="card"><h3>Procedimentos e valores</h3>
+  <div id="procHome">
+    <p class="hub-lead">O que você deseja fazer?</p>
+    <div class="hub">
+      <button class="hub-btn" onclick="procGo('all')"><span class="hi">💇</span><span><b>Ver todos</b><small>Procedimentos e valores cadastrados</small></span></button>
+      <button class="hub-btn" onclick="procGo('search')"><span class="hi">🔍</span><span><b>Buscar</b><small>Encontrar um procedimento</small></span></button>
+      <button class="hub-btn pri" onclick="openProcSheet()"><span class="hi">＋</span><span><b>Adicionar</b><small>Cadastrar procedimento e valor</small></span></button>
+    </div>
+  </div>
+  <div id="procSub" style="display:none">
+    <div class="subbar"><button class="btn sec" onclick="procGo('home')">‹ Voltar</button><b id="procSubTitle"></b></div>
+    <div id="procSearchBox" style="display:none;margin-bottom:12px"><input id="procSearch" placeholder="🔍 Digite o nome do procedimento" oninput="renderProceduresList()" autocomplete="off"></div>
     <div id="proceduresList"></div>
-    <button class="btn full" onclick="openProcSheet()" style="margin-top:14px">＋ Novo procedimento</button></div>
+  </div>
 </section>
 
 <section id="page-financeiro" class="page-section">
@@ -252,13 +290,7 @@ body.wiz-open{overflow:hidden}
     <div><span>Total pago</span><strong id="representativeTotalPaid">R$ 0,00</strong></div>
     <div><span>Valor em aberto</span><strong id="representativeTotalOpen">R$ 0,00</strong></div>
   </div>
-  <div class="card"><h3>Novo lançamento</h3>
-    <div class="field"><label>Tipo</label><select id="representativeType" onchange="toggleRepresentativeType()"><option value="purchase">Compra</option><option value="payment">Pagamento</option></select></div>
-    <div class="field"><label>Produto e descrição</label><input id="representativeDescription" placeholder="Ex: Shampoo 1L, máscara, finalizador..."></div>
-    <div class="field" id="representativeBoughtField"><label>Valor</label><input id="representativeValue" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0,00"></div>
-    <div class="field" id="representativePaidField" style="display:none"><label>Valor pago</label><input id="representativePaymentValue" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0,00"></div>
-    <div class="field"><label id="representativeDateLabel">Data da compra</label><input id="representativeBuyDate" type="date"></div>
-    <button class="btn full" onclick="addRepresentativeItem()">＋ Adicionar</button></div>
+  <button class="btn full" style="min-height:64px;font-size:1.15rem;margin-bottom:14px" onclick="lanOpen()">＋ Novo lançamento</button>
   <div id="representativeItemsList"></div>
 </section>
 </main>
@@ -273,6 +305,8 @@ body.wiz-open{overflow:hidden}
 </div></div>
 
 <div id="wiz"></div>
+<div id="lan"></div>
+<div id="pw"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
     const SUPABASE_URL = "https://qagegzvkebtaxizjilaq.supabase.co"; 
@@ -535,155 +569,6 @@ let editingId=null,selectedProceduresForm=[],isPersonalCommitment=false,formClie
     }
 
 
-    function toggleRepresentativeType() {
-      const type = document.getElementById("representativeType")?.value || "purchase";
-      const boughtField = document.getElementById("representativeBoughtField");
-      const paidField = document.getElementById("representativePaidField");
-      const dateLabel = document.getElementById("representativeDateLabel");
-      const boughtInput = document.getElementById("representativeValue");
-      const paidInput = document.getElementById("representativePaymentValue");
-      const descriptionInput = document.getElementById("representativeDescription");
-      const defaultPaymentDescription = "Pix Pagseguro";
-
-      if (type === "payment") {
-        if (boughtField) boughtField.style.display = "none";
-        if (paidField) paidField.style.display = "";
-        if (dateLabel) dateLabel.innerText = "Data do pagamento";
-        if (boughtInput) boughtInput.value = "";
-        if (descriptionInput && !descriptionInput.value.trim()) {
-          descriptionInput.value = defaultPaymentDescription;
-        }
-      } else {
-        if (boughtField) boughtField.style.display = "";
-        if (paidField) paidField.style.display = "none";
-        if (dateLabel) dateLabel.innerText = "Data da compra";
-        if (paidInput) paidInput.value = "";
-        if (descriptionInput && descriptionInput.value.trim() === defaultPaymentDescription) {
-          descriptionInput.value = "";
-        }
-      }
-    }
-
-async function addRepresentativeItem() {
-      const type = document.getElementById("representativeType")?.value || "purchase";
-      const descriptionInput = document.getElementById("representativeDescription");
-      const valueInput = document.getElementById("representativeValue");
-      const paymentValueInput = document.getElementById("representativePaymentValue");
-      const buyDateInput = document.getElementById("representativeBuyDate");
-
-      const description = descriptionInput?.value.trim() || (type === "payment" ? "Pagamento" : "");
-      const boughtValue = Number(String(valueInput?.value || 0).replace(',', '.'));
-      const paymentValue = Number(String(paymentValueInput?.value || 0).replace(',', '.'));
-      const dateValue = buyDateInput?.value;
-      const year = Number((dateValue || "").slice(0, 4)) || Number(selectedRepresentativeYear);
-
-      if (!description) {
-        alert("Preencha produto/descrição.");
-        return;
-      }
-
-      if (!dateValue) {
-        alert(type === "payment" ? "Informe a data do pagamento." : "Informe a data da compra.");
-        return;
-      }
-
-      if (type === "purchase" && boughtValue <= 0) {
-        alert("Informe o valor comprado.");
-        return;
-      }
-
-      if (type === "payment" && paymentValue <= 0) {
-        alert('Informe o valor pago.');
-        return;
-      }
-
-      if (!SUPABASE_CONFIGURADO) {
-        const itemId = Date.now();
-        const payment = type === "payment"
-          ? { id: itemId + 1, itemId, value: paymentValue, paymentDate: dateValue }
-          : null;
-
-        representativeItems.unshift({
-          id: itemId,
-          description,
-          value: type === "purchase" ? boughtValue : 0,
-          buyDate: dateValue,
-          year,
-          payments: payment ? [payment] : []
-        });
-
-        if (payment) representativePayments.unshift(payment);
-
-        if (descriptionInput) descriptionInput.value = "";
-        if (valueInput) valueInput.value = "";
-        if (paymentValueInput) paymentValueInput.value = "";
-        if (buyDateInput) buyDateInput.value = todayISO();
-        toggleRepresentativeType();
-        selectedRepresentativeYear = year;
-        setupRepresentativeYears();
-        renderRepresentativeControl();
-        return;
-      }
-
-      const insertResult = await db
-        .from("controle_representante_sueli")
-        .insert({
-          produto_descricao: description,
-          valor_comprado: type === "purchase" ? boughtValue : 0,
-          data_compra: dateValue,
-          ano: year
-        })
-        .select()
-        .single();
-
-      if (insertResult.error) return showError(insertResult.error);
-
-      const newItem = {
-        id: insertResult.data.id,
-        description: insertResult.data.produto_descricao || description,
-        value: Number(insertResult.data.valor_comprado || (type === "purchase" ? boughtValue : 0)),
-        buyDate: insertResult.data.data_compra || dateValue,
-        year,
-        payments: []
-      };
-
-      if (type === "payment") {
-        const paymentInsert = await db
-          .from("controle_representante_sueli_pagamentos")
-          .insert({
-            item_id: insertResult.data.id,
-            valor_pago: paymentValue,
-            data_pagamento: dateValue
-          })
-          .select()
-          .single();
-
-        if (paymentInsert.error) return showError(paymentInsert.error);
-
-        const newPayment = {
-          id: paymentInsert.data.id,
-          itemId: Number(insertResult.data.id),
-          value: Number(paymentInsert.data.valor_pago || paymentValue),
-          paymentDate: paymentInsert.data.data_pagamento || dateValue
-        };
-
-        newItem.payments = [newPayment];
-        representativePayments.unshift(newPayment);
-      }
-
-      representativeItems = [newItem, ...representativeItems.filter(item => Number(item.id) !== Number(newItem.id))];
-
-      if (descriptionInput) descriptionInput.value = "";
-      if (valueInput) valueInput.value = "";
-      if (paymentValueInput) paymentValueInput.value = "";
-      if (buyDateInput) buyDateInput.value = todayISO();
-      toggleRepresentativeType();
-
-      selectedRepresentativeYear = year;
-      setupRepresentativeYears();
-      renderRepresentativeControl();
-    }
-
     function getRepresentativePaidTotal(item) {
       return (item.payments || []).reduce((sum, payment) => sum + Number(payment.value || 0), 0);
     }
@@ -854,6 +739,7 @@ function openPage(page){
   const t={agenda:"Agenda",novo:"Novo atendimento",clientes:"Clientes",procedimentos:"Procedimentos e valores",financeiro:"Resumo financeiro",sueli:"Compras e pagamentos da Sueli"};
   $("pageTitle").innerText=t[page]||"";
   $("btn-novo").style.display=(page==="novo")?"none":"";
+  if(page==="clientes")clientsView="home";if(page==="procedimentos")procView="home";
   window.scrollTo(0,0);renderAll();
   if(page==="sueli")loadRepData();
 }
@@ -872,7 +758,7 @@ const TONES=["pink","lilac","yellow","mint"];
 const tone=a=>a.appointmentType==="personal"?"gray":TONES[Math.abs(Number(a.procedures[0]?.id||0))%4];
 function apptCard(a,compact){
   const p=a.appointmentType==="personal";
-  return `<button class="ap ${tone(a)}" onclick="openAppt(${a.id})"><b class="tm">${a.time}</b><span class="nm">${esc(a.clientName)}</span><span class="pr">${p?"Compromisso pessoal":a.procedures.map(x=>esc(x.name)).join(" + ")}</span>${compact?"":`<span class="vl">${p?"Sem valor":formatMoney(a.total)}</span>`}</button>`;
+  return `<button class="ap ${tone(a)}" onclick="openAppt(${a.id})"><b class="tm">${apptPeriod(a)?PERIOD_LABEL[apptPeriod(a)]:a.time}</b><span class="nm">${esc(a.clientName)}</span><span class="pr">${p?(apptPeriod(a)?"Período todo bloqueado":"Compromisso pessoal"):a.procedures.map(x=>esc(x.name)).join(" + ")}</span>${compact?"":`<span class="vl">${p?"Sem valor":formatMoney(a.total)}</span>`}</button>`;
 }
 function renderAgenda(){
   const body=$("agendaBody");if(!body)return;
@@ -902,11 +788,11 @@ function renderAgenda(){
 function openAppt(id){
   const a=appointments.find(x=>Number(x.id)===Number(id));if(!a)return;
   const p=a.appointmentType==="personal",ph=waOk(a);
-  openSheet(`<h3>${esc(a.clientName)}</h3><p class="lbl">${brDate(a.date)} às ${a.time}</p>
+  openSheet(`<h3>${esc(a.clientName)}</h3><p class="lbl">${apptPeriod(a)?`${brDate(a.date)} · ${PERIOD_LABEL[apptPeriod(a)]} inteira bloqueada`:`${brDate(a.date)} às ${a.time}`}</p>
   <div>${p?`<span class="chip">Compromisso pessoal</span>`:a.procedures.map(x=>`<span class="chip">${esc(x.name)} · ${formatMoney(x.price)}</span>`).join("")}</div>
   ${a.notes?`<p>Obs: ${esc(a.notes)}</p>`:""}<p class="big">${p?"Sem valor":formatMoney(a.total)}</p>
   ${!p&&ph?`<a class="btn green full" target="_blank" rel="noopener" href="${waLink(a)}">Enviar confirmação pelo WhatsApp</a>`:""}
-  <button class="btn sec full" onclick="closeSheet();editAppointment(${a.id})">Editar</button>
+  <button class="btn sec full" onclick="closeSheet();${apptPeriod(a)?`pwOpen(${a.id})`:`editAppointment(${a.id})`}">Editar</button>
   <button class="btn danger full" onclick="closeSheet();deleteAppointment(${a.id})">Excluir</button>
   <button class="btn full" style="background:var(--gray);color:var(--ink)" onclick="closeSheet()">Fechar</button>`);
 }
@@ -967,10 +853,10 @@ async function saveClient(id,fromForm){
   if(fromForm){formClient=`${first} ${last}`.trim();pickClient(formClient)}
   renderAll();if(wiz.open&&wiz.step===6)wizRender();
 }
-let selClients=new Set(),pendingDel=[],selMode=false;
+let selClients=new Set(),pendingDel=[],selMode=false,clientsView="home";
 function toggleSelMode(){selMode=!selMode;if(!selMode)selClients.clear();renderClients()}
 const cKey=c=>c.legacy?"n:"+normalizeText(fullName(c)):"r:"+c.id;
-function visibleClients(){const q=normalizeText($("clientsSearch").value);return allClients().filter(c=>!q||normalizeText(fullName(c)).includes(q))}
+function visibleClients(){const q=clientsView==="search"?normalizeText($("clientsSearch").value):"";return allClients().filter(c=>!q||normalizeText(fullName(c)).includes(q))}
 function toggleSel(k,on){on?selClients.add(k):selClients.delete(k);renderClients()}
 function toggleSelAll(){const v=visibleClients(),all=v.length&&v.every(c=>selClients.has(cKey(c)));v.forEach(c=>all?selClients.delete(cKey(c)):selClients.add(cKey(c)));renderClients()}
 function askDeleteClients(mode,key){
@@ -990,26 +876,41 @@ async function doDeleteClients(){
   list.forEach(c=>hidden.add(normalizeText(fullName(c))));saveHidden();
   selClients.clear();pendingDel=[];closeSheet();toast(`${list.length} cliente${list.length===1?" excluída":"s excluídas"}`);renderAll();
 }
+function clientsGo(v){
+  clientsView=v;selMode=false;selClients.clear();
+  const q=$("clientsSearch");if(q)q.value="";
+  renderClients();window.scrollTo(0,0);
+  if(v==="search")setTimeout(()=>$("clientsSearch")?.focus(),50);
+}
 function renderClients(){
-  const box=$("clientsList");if(!box)return;
+  const home=clientsView==="home";
+  $("clientsHome").style.display=home?"block":"none";
+  $("clientsSub").style.display=home?"none":"block";
   const note=$("clientsNote");note.style.display=clientsLocal?"block":"none";
   note.innerText="As clientes estão salvas só neste aparelho. Crie a tabela “clients” no Supabase para salvar na nuvem.";
-  const q=normalizeText($("clientsSearch").value),all=allClients(),l=all.filter(c=>!q||normalizeText(fullName(c)).includes(q));
+  if(home)return;
+  const search=clientsView==="search",box=$("clientsList");
+  $("clientsSubTitle").innerText=search?"Buscar cliente":"Todas as clientes";
+  $("clientsSearchBox").style.display=search?"block":"none";
+  $("clientsAllTools").style.display=search?"none":"block";
+  const q=search?normalizeText($("clientsSearch").value):"",all=allClients();
   const vis=new Set(all.map(cKey));selClients.forEach(k=>{if(!vis.has(k))selClients.delete(k)});
   $("selTools").style.display=selMode?"block":"none";
   $("selToggle").innerText=selMode?"Concluir seleção":"Selecionar várias";
   const n=selClients.size;$("clientsSelInfo").innerText=n?`${n} marcada${n===1?"":"s"}`:"Marque as clientes que deseja excluir";
+  if(search&&!q){box.innerHTML=`<div class="empty">Digite o nome para encontrar a cliente.</div>`;return}
+  const l=all.filter(c=>!q||normalizeText(fullName(c)).includes(q));
   box.innerHTML=l.length?`<div class="card">`+l.map(c=>{const k=esc(cKey(c));
     const act=selMode?"":(c.legacy?`<button class="btn sec" data-n="${esc(c.first)}" onclick="openClientSheet(null,false,this.dataset.n)">Editar</button>`:`<button class="btn sec" onclick="openClientSheet('${c.id}')">Editar</button>`);
-    return `<div class="lrow">${selMode?`<label class="chk"><input type="checkbox" data-k="${k}" ${selClients.has(cKey(c))?"checked":""} onchange="toggleSel(this.dataset.k,this.checked)"></label>`:""}<div><b>${esc(fullName(c))}</b></div>${act}</div>`}).join("")+`</div>`:`<div class="empty">Nenhuma cliente encontrada.</div>`;
+    return `<div class="lrow">${selMode?`<label class="chk"><input type="checkbox" data-k="${k}" ${selClients.has(cKey(c))?"checked":""} onchange="toggleSel(this.dataset.k,this.checked)"></label>`:""}<div><b>${esc(fullName(c))}</b>${c.phone?`<small>${esc(c.phone)}</small>`:""}</div>${act}</div>`}).join("")+`</div>`:`<div class="empty">Nenhuma cliente encontrada.</div>`;
 }
 
 /* ---------- Formulário de atendimento ---------- */
 function setFormDate(v){if(!v)return;selectedDate=v;$("clientDate").value=v;renderSlots()}
-function setFormTime(v){formTime=v;$("clientTime").value=v;renderSlots()}
+function setFormTime(v){if(!isPersonalCommitment&&slotBlocked($("clientDate").value||selectedDate,v,editingId)){toast("Horário bloqueado por compromisso médico");return}formTime=v;$("clientTime").value=v;renderSlots()}
 function renderSlots(){
   const date=$("clientDate").value||selectedDate,busy=new Set(appointments.filter(a=>a.date===date&&Number(a.id)!==Number(editingId)).map(a=>a.time));
-  const ts=[];for(let m=7*60;m<=20*60+30;m+=30)ts.push(`${pad(Math.floor(m/60))}:${pad(m%60)}`);if(formTime&&!ts.includes(formTime)){ts.push(formTime);ts.sort()}let h="";for(const t of ts){h+=`<button class="slot ${t===formTime?"on":""} ${busy.has(t)?"busy":""}" onclick="setFormTime('${t}')">${t}</button>`}
+  const ts=[];for(let m=7*60;m<=20*60+30;m+=30)ts.push(`${pad(Math.floor(m/60))}:${pad(m%60)}`);if(formTime&&!ts.includes(formTime)){ts.push(formTime);ts.sort()}let h="";for(const t of ts){const bl=!isPersonalCommitment&&slotBlocked(date,t,editingId);h+=`<button class="slot ${t===formTime?"on":""} ${busy.has(t)||bl?"busy":""}" onclick="setFormTime('${t}')">${t}</button>`}
   $("slots").innerHTML=h+`<p class="lbl" style="grid-column:1/-1;margin:4px 0 0;font-weight:500;font-size:.85rem">✕ = horário já ocupado</p>`;
 }
 function renderClientPicker(){
@@ -1104,6 +1005,8 @@ async function saveAppointment(){
   const date=$("clientDate").value,time=$("clientTime").value,notes=$("clientNotes").value.trim();
   if(!clientName||!date||!time||(!personal&&!selectedProceduresForm.length)){
     alert(personal?"Preencha o compromisso, data e horário.":!clientName?"Escolha a cliente.":!selectedProceduresForm.length?"Escolha pelo menos um procedimento.":"Escolha data e horário.");return}
+  const _o=editingId?appointments.find(a=>Number(a.id)===Number(editingId)):null;
+  if(!personal&&slotBlocked(date,time,editingId)&&!(_o&&_o.date===date&&_o.time===time)){alert("Esse horário está bloqueado por um compromisso médico. Escolha outro horário.");if(wiz.open){wiz.busy=false;wizGo(3)}return}
   saving=true;
   const procs=personal?[]:selectedProceduresForm.map(i=>({...i,price:Number(i.price||0)}));
   const total=procs.reduce((s,i)=>s+i.price,0);
@@ -1126,9 +1029,24 @@ function showConfirm(rec){
 }
 
 /* ---------- Procedimentos, Financeiro, Sueli (telas) ---------- */
+let procView="home";
+function procGo(v){
+  procView=v;const q=$("procSearch");if(q)q.value="";
+  renderProceduresList();window.scrollTo(0,0);
+  if(v==="search")setTimeout(()=>$("procSearch")?.focus(),50);
+}
 function renderProceduresList(){
-  const l=$("proceduresList");if(!l)return;
-  l.innerHTML=procedures.length?procedures.map(i=>`<div class="lrow"><div><b>${esc(i.name)}</b>${i.variablePrice?`<small>Valor editável</small>`:""}</div><span class="pv">${formatMoney(i.price)}</span><button class="btn sec" onclick="openProcSheet('${esc(i.id)}')">Editar</button></div>`).join(""):`<div class="empty">Nenhum procedimento cadastrado.</div>`;
+  const home=procView==="home";
+  $("procHome").style.display=home?"block":"none";
+  $("procSub").style.display=home?"none":"block";
+  if(home)return;
+  const search=procView==="search",l=$("proceduresList");
+  $("procSubTitle").innerText=search?"Buscar procedimento":"Procedimentos e valores";
+  $("procSearchBox").style.display=search?"block":"none";
+  const q=search?normalizeText($("procSearch").value):"";
+  if(search&&!q){l.innerHTML=`<div class="empty">Digite o nome do procedimento.</div>`;return}
+  const arr=procedures.filter(i=>!q||normalizeText(i.name).includes(q));
+  l.innerHTML=arr.length?`<div class="card">`+arr.map(i=>`<div class="lrow"><div><b>${esc(i.name)}</b>${i.variablePrice?`<small>Valor editável</small>`:""}</div><span class="pv">${formatMoney(i.price)}</span><button class="btn sec" onclick="openProcSheet('${esc(i.id)}')">Editar</button></div>`).join("")+`</div>`:`<div class="empty">${q?"Nenhum procedimento encontrado.":"Nenhum procedimento cadastrado."}</div>`;
 }
 function changeSelectedMonth(){selectedMonth=$("selectedMonth").value;renderFinancial()}
 function renderFinancial(){
@@ -1139,9 +1057,8 @@ function renderFinancial(){
   $("monthBreak").innerHTML=Object.entries(by).sort((a,b)=>b[1].v-a[1].v).map(([k,x])=>`<div class="item"><div><b>${esc(k)}</b><small>${x.n}x</small></div><b>${formatMoney(x.v)}</b></div>`).join("");
 }
 function renderRepresentativeControl(){
-  const list=$("representativeItemsList"),bd=$("representativeBuyDate");
-  if(bd&&!bd.value)bd.value=todayISO();
-  toggleRepresentativeType();setupRepresentativeYears();
+  const list=$("representativeItemsList");
+  setupRepresentativeYears();
   const yi=representativeItems.filter(i=>getRepresentativeItemYear(i)===Number(selectedRepresentativeYear));
   const tb=yi.reduce((s,i)=>s+Number(i.value||0),0),tp=yi.reduce((s,i)=>s+getRepresentativePaidTotal(i),0);
   const open=Math.max(representativeItems.reduce((s,i)=>s+Number(i.value||0),0)-representativeItems.reduce((s,i)=>s+getRepresentativePaidTotal(i),0),0);
@@ -1228,7 +1145,7 @@ function wizOpen(){clearForm();Object.assign(wiz,{open:true,step:1,q:"",date:nul
 function wizClose(){wiz.open=false;wiz.busy=false;clearForm();document.body.classList.remove("wiz-open");$("wiz").style.display="none";renderAgenda()}
 function wizCancel(){if(wiz.step>1&&wiz.step<6&&!confirm("Cancelar este agendamento? O que você escolheu até aqui será perdido."))return;wizClose()}
 function wizGo(n){if(n===1||n>=5)wiz.fromReview=false;wiz.step=n;wizRender(true)}
-function wizPersonal(){wiz.open=false;document.body.classList.remove("wiz-open");$("wiz").style.display="none";clearForm();$("personalCommitment").checked=true;openPage("novo");togglePersonalCommitment()}
+function wizPersonal(){wiz.open=false;document.body.classList.remove("wiz-open");$("wiz").style.display="none";clearForm();pwOpen()}
 function wizCtx(){const c=[];if(formClient)c.push("👤 "+esc(formClient));if(wiz.date&&wiz.step>2)c.push("📅 "+shortDate(wiz.date)+(wiz.time&&wiz.step>3?" às "+fmtHour(wiz.time):""));return c.length&&wiz.step>1?`<div class="wz-ctx">${c.map(x=>`<span class="chip" style="margin:0">${x}</span>`).join("")}</div>`:""}
 function wizList(){
   const box=$("wzList");if(!box)return;const raw=wiz.q.trim(),q=normalizeText(raw);
@@ -1241,7 +1158,8 @@ function wizNext1(){if(!formClient){toast("Escolha a cliente para avançar");ret
 function wizNext4(){if(!selectedProceduresForm.length){toast("Escolha pelo menos um procedimento");return}wizGo(5)}
 function wizMonth(n){const[Y,M]=wiz.month.split("-").map(Number);wiz.month=isoD(new Date(Y,M-1+n,1)).slice(0,7);wizRender()}
 function wizDate(x){wiz.date=x;selectedDate=x;wiz.time=null;$("clientDate").value=x;wizGo(3)}
-function wizTime(t,busy){
+function wizTime(t,busy,blocked){
+  if(blocked){toast("Horário bloqueado por compromisso médico");return}
   if(busy){openSheet(`<h3>Horário ocupado</h3><p>Já existe um atendimento às ${t} neste dia. Deseja agendar mesmo assim?</p><button class="btn full" onclick="closeSheet();wizTime('${t}',false)">Sim, agendar mesmo assim</button><button class="btn sec full" onclick="closeSheet()">Escolher outro horário</button>`);return}
   wiz.time=t;formTime=t;$("clientTime").value=t;
   if(wiz.fromReview&&selectedProceduresForm.length)wizGo(5);else wizGo(4);
@@ -1272,7 +1190,7 @@ function wizRender(reset){
     f=`<button class="btn sec" onclick="wizGo(1)">‹ Voltar</button>`;
   }else if(s===3){
     const busy=new Set(appointments.filter(a=>a.date===wiz.date).map(a=>a.time)),ts=[];for(let m=420;m<=1230;m+=30)ts.push(`${pad(Math.floor(m/60))}:${pad(m%60)}`);
-    h=`<div class="wz-ic">⏰</div><h2>Qual horário?</h2><p class="wz-sub">Toque no horário desejado.</p>${wizCtx()}<div class="wz-slots">${ts.map(t=>`<button class="wz-slot ${t===wiz.time?"on":""} ${busy.has(t)?"busy":""}" onclick="wizTime('${t}',${busy.has(t)})">${t}${busy.has(t)?"<small>ocupado</small>":""}</button>`).join("")}</div>`;
+    h=`<div class="wz-ic">⏰</div><h2>Qual horário?</h2><p class="wz-sub">Toque no horário desejado.</p>${wizCtx()}<div class="wz-slots">${ts.map(t=>{const bl=slotBlocked(wiz.date,t);return `<button class="wz-slot ${t===wiz.time?"on":""} ${busy.has(t)||bl?"busy":""}" onclick="wizTime('${t}',${busy.has(t)},${bl})">${t}${bl?"<small>bloqueado</small>":busy.has(t)?"<small>ocupado</small>":""}</button>`}).join("")}</div>`;
     f=`<button class="btn sec" onclick="wizGo(2)">‹ Voltar</button>`;
   }else if(s===4){
     const sel=new Set(selectedProceduresForm.map(x=>Number(x.id))),n=sel.size;
@@ -1302,6 +1220,292 @@ function wizRender(reset){
   el.style.display="flex";
   document.querySelector(".wz-body").scrollTop=reset?0:old;
   if(s===1)wizList();
+}
+
+/* ===== Assistente de novo lançamento (Sueli): compra ou pagamento, passo a passo ===== */
+const LAN_FLOW={purchase:["type","items","date","confirm"],payment:["type","value","date","desc","confirm"]};
+const LAN_LABEL={type:"Tipo",items:"Produtos",date:"Data",value:"Valor",desc:"Descrição",confirm:"Confirmação"};
+const lanNum=v=>Number(String(v||"").replace(",","."))||0;
+let lan={open:false};
+
+function lanOpen(){
+  lan={open:true,type:null,step:"type",items:[],dd:"",dv:"",payRaw:"",payDesc:"Pix Pagseguro",date:todayISO(),busy:false,fromReview:false,rec:null};
+  document.body.classList.add("wiz-open");lanRender(true);
+}
+function lanClose(){
+  lan.open=false;lan.busy=false;document.body.classList.remove("wiz-open");
+  $("lan").style.display="none";$("lan").innerHTML="";renderRepresentativeControl();
+}
+function lanCancel(){
+  const dirty=lan.step!=="done"&&(lan.items.length||lan.dd||lan.dv||lan.payRaw);
+  if(dirty&&!confirm("Cancelar este lançamento? O que você preencheu será perdido."))return;
+  lanClose();
+}
+function lanGo(n){lan.step=n;lanRender(true)}
+function lanType(t){lan.type=t;lan.fromReview=false;lanGo(LAN_FLOW[t][1])}
+function lanEdit(n){lan.fromReview=true;lanGo(n)}
+function lanBack(){
+  if(lan.fromReview){lan.fromReview=false;lanGo("confirm");return}
+  const f=LAN_FLOW[lan.type],i=f.indexOf(lan.step);lanGo(f[Math.max(0,i-1)]);
+}
+const lanItemsOk=()=>lan.items.length>0||(lan.dd.trim()!==""&&lanNum(lan.dv)>0);
+function lanTouch(){
+  const b=$("lanNextBtn");if(!b)return;
+  const ok=lan.step==="items"?lanItemsOk():lan.step==="value"?lanNum(lan.payRaw)>0:true;
+  b.classList.toggle("off",!ok);
+}
+function lanAddItem(auto){
+  const d=lan.dd.trim(),v=lanNum(lan.dv);
+  if(!d){toast("Escreva o nome do produto");return false}
+  if(v<=0){toast("Informe o valor do produto");return false}
+  lan.items.push({description:d,value:v});lan.dd="";lan.dv="";
+  if(auto!==true){toast(`${d} adicionado`);lanRender()}
+  return true;
+}
+function lanRemove(k){lan.items.splice(k,1);lanRender()}
+function lanPickDate(x){lan.date=x;lanNext()}
+function lanDateInput(v){
+  lan.date=v;const t=$("lnDateTxt");if(t)t.textContent=v?"✓ "+longDate(v):"Escolha a data";
+}
+function lanNext(){
+  const s=lan.step;
+  if(s==="items"){
+    if(lan.dd.trim()||lan.dv){if(!lanAddItem(true))return}
+    if(!lan.items.length){toast("Adicione pelo menos um produto");return}
+  }
+  if(s==="value"&&lanNum(lan.payRaw)<=0){toast("Informe o valor pago");return}
+  if(s==="date"&&!lan.date){toast("Escolha a data");return}
+  if(lan.fromReview&&s!=="confirm"){lan.fromReview=false;lanGo("confirm");return}
+  const f=LAN_FLOW[lan.type];lanGo(f[f.indexOf(s)+1]);
+}
+
+async function lanSave(){
+  if(lan.busy)return;
+  const pay=lan.type==="payment",date=lan.date;
+  if(!date){toast("Escolha a data");return}
+  lan.busy=true;
+  const year=Number(date.slice(0,4))||Number(selectedRepresentativeYear);
+  try{
+    if(pay){
+      const value=lanNum(lan.payRaw),desc=lan.payDesc.trim()||"Pagamento";
+      let item,payment;
+      if(!SUPABASE_CONFIGURADO){
+        const id=Date.now();
+        payment={id:id+1,itemId:id,value,paymentDate:date};
+        item={id,description:desc,value:0,buyDate:date,year,payments:[payment]};
+      }else{
+        const a=await db.from("controle_representante_sueli").insert({produto_descricao:desc,valor_comprado:0,data_compra:date,ano:year}).select().single();
+        if(a.error)throw a.error;
+        const b=await db.from("controle_representante_sueli_pagamentos").insert({item_id:a.data.id,valor_pago:value,data_pagamento:date}).select().single();
+        if(b.error){await db.from("controle_representante_sueli").delete().eq("id",a.data.id);throw b.error}
+        payment={id:b.data.id,itemId:Number(a.data.id),value:Number(b.data.valor_pago||value),paymentDate:b.data.data_pagamento||date};
+        item={id:a.data.id,description:a.data.produto_descricao||desc,value:0,buyDate:a.data.data_compra||date,year,payments:[payment]};
+      }
+      representativePayments.unshift(payment);
+      representativeItems=[item,...representativeItems.filter(x=>Number(x.id)!==Number(item.id))];
+      lan.rec={pay:true,date,desc,value};
+    }else{
+      const list=lan.items.map(i=>({...i}));let created;
+      if(!SUPABASE_CONFIGURADO){
+        const t=Date.now();
+        created=list.map((i,k)=>({id:t+k,description:i.description,value:i.value,buyDate:date,year,payments:[]}));
+      }else{
+        const rows=list.map(i=>({produto_descricao:i.description,valor_comprado:i.value,data_compra:date,ano:year}));
+        const r=await db.from("controle_representante_sueli").insert(rows).select();
+        if(r.error)throw r.error;
+        created=r.data.map((d,k)=>({id:d.id,description:d.produto_descricao||list[k].description,value:Number(d.valor_comprado||list[k].value),buyDate:d.data_compra||date,year,payments:[]}));
+      }
+      const ids=new Set(created.map(x=>Number(x.id)));
+      representativeItems=[...created,...representativeItems.filter(x=>!ids.has(Number(x.id)))];
+      lan.rec={pay:false,date,items:list,total:list.reduce((a,i)=>a+i.value,0)};
+    }
+  }catch(e){lan.busy=false;showError(e);return}
+  selectedRepresentativeYear=year;setupRepresentativeYears();renderRepresentativeControl();
+  lan.busy=false;lan.step="done";lanRender(true);
+}
+
+function lanRender(reset){
+  const el=$("lan");if(!lan.open){el.style.display="none";return}
+  const old=el.querySelector(".wz-body")?.scrollTop||0,s=lan.step,pay=lan.type==="payment";
+  const flow=LAN_FLOW[lan.type||"purchase"],idx=flow.indexOf(s);
+  const back=`<button class="btn sec" onclick="lanBack()">‹ Voltar</button>`;
+  let h="",f="",col=false;
+  if(s==="type"){
+    h=`<div class="wz-ic">📒</div><h2>O que você deseja registrar?</h2><p class="wz-sub">Toque em uma opção.</p>
+    <div class="hub" style="margin-top:16px">
+      <button class="hub-btn" onclick="lanType('purchase')"><span class="hi">🛍️</span><span><b>Uma compra</b><small>Produtos comprados da Sueli</small></span></button>
+      <button class="hub-btn" onclick="lanType('payment')"><span class="hi">💸</span><span><b>Um pagamento</b><small>Dinheiro pago</small></span></button>
+    </div>`;
+    f=`<button class="btn sec" onclick="lanCancel()">Cancelar</button>`;
+  }else if(s==="items"){
+    const tot=lan.items.reduce((a,i)=>a+i.value,0);
+    h=`<div class="wz-ic">🛍️</div><h2>O que você comprou?</h2><p class="wz-sub">Escreva o produto e o valor. Depois toque em “Adicionar produto”.</p>
+    <div class="wz-card" style="padding:16px">
+      <div class="field"><label>Produto / Descrição</label><input id="lnDesc" placeholder="Ex: Shampoo" autocomplete="off" value="${esc(lan.dd)}" oninput="lan.dd=this.value;lanTouch()"></div>
+      <div class="field"><label>Valor (R$)</label><input id="lnVal" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0,00" value="${esc(lan.dv)}" oninput="lan.dv=this.value;lanTouch()"></div>
+      <button class="btn sec full" onclick="lanAddItem()">＋ Adicionar produto</button>
+    </div>
+    ${lan.items.length?`<p class="lbl" style="text-align:left;margin:18px 2px 8px">Produtos adicionados</p>
+    <div class="wz-card">${lan.items.map((i,k)=>`<div class="wz-r"><b>${esc(i.description)}</b><b style="flex:none">${formatMoney(i.value)}</b><button onclick="lanRemove(${k})">Remover</button></div>`).join("")}</div>
+    <div class="wz-tot"><span>Total</span><strong>${formatMoney(tot)}</strong></div>`:""}`;
+    f=`${back}<button class="btn go ${lanItemsOk()?"":"off"}" id="lanNextBtn" onclick="lanNext()">Avançar ›</button>`;
+  }else if(s==="value"){
+    h=`<div class="wz-ic">💸</div><h2>Quanto você pagou?</h2><p class="wz-sub">Digite o valor em reais.</p>
+    <div class="field"><input id="lnPay" class="big-in" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0,00" value="${esc(lan.payRaw)}" oninput="lan.payRaw=this.value;lanTouch()"></div>`;
+    f=`${back}<button class="btn go ${lanNum(lan.payRaw)>0?"":"off"}" id="lanNextBtn" onclick="lanNext()">Avançar ›</button>`;
+  }else if(s==="date"){
+    h=`<div class="wz-ic">📅</div><h2>Quando foi ${pay?"o pagamento":"a compra"}?</h2><p class="wz-sub">Toque em uma opção ou escolha outra data.</p>
+    <div class="row" style="margin-bottom:12px"><button class="btn sec" onclick="lanPickDate(todayISO())">Hoje</button><button class="btn sec" onclick="lanPickDate(addDays(todayISO(),-1))">Ontem</button></div>
+    <div class="field" style="text-align:left"><label>Outra data</label><input id="lnDate" type="date" value="${esc(lan.date)}" onchange="lanDateInput(this.value)"></div>
+    <div class="chosen" id="lnDateTxt">✓ ${lan.date?longDate(lan.date):"Escolha a data"}</div>`;
+    f=`${back}<button class="btn go" onclick="lanNext()">Avançar ›</button>`;
+  }else if(s==="desc"){
+    h=`<div class="wz-ic">✏️</div><h2>Como foi o pagamento?</h2><p class="wz-sub">Se quiser, mude a descrição.</p>
+    <input id="lnDsc" placeholder="Ex: Pix Pagseguro" autocomplete="off" value="${esc(lan.payDesc)}" oninput="lan.payDesc=this.value">`;
+    f=`${back}<button class="btn go" onclick="lanNext()">Avançar ›</button>`;
+  }else if(s==="confirm"){
+    if(pay){
+      h=`<div class="wz-ic">💜</div><h2>Está tudo certo com o pagamento?</h2><p class="wz-sub">Confira as informações abaixo.</p>
+      <div class="wz-card">
+        <div class="wz-r"><span>💸 Valor pago</span><b>${formatMoney(lanNum(lan.payRaw))}</b><button onclick="lanEdit('value')">Alterar</button></div>
+        <div class="wz-r"><span>📅 Data</span><b>${brDate(lan.date)}</b><button onclick="lanEdit('date')">Alterar</button></div>
+        <div class="wz-r"><span>✏️ Descrição</span><b>${esc(lan.payDesc.trim()||"Pagamento")}</b><button onclick="lanEdit('desc')">Alterar</button></div>
+      </div>`;
+    }else{
+      const tot=lan.items.reduce((a,i)=>a+i.value,0);
+      h=`<div class="wz-ic">💜</div><h2>Está tudo certo com a compra?</h2><p class="wz-sub">Confira as informações abaixo.</p>
+      <div class="wz-card">
+        <div class="wz-r" style="display:block"><div style="display:flex;justify-content:space-between;align-items:center"><span>🛍️ Produtos</span><button onclick="lanEdit('items')">Alterar</button></div>
+        ${lan.items.map(i=>`<div class="wz-r" style="border:0;padding:6px 0"><b>${esc(i.description)}</b><b style="flex:none">${formatMoney(i.value)}</b></div>`).join("")}</div>
+        <div class="wz-r"><span>📅 Data</span><b>${brDate(lan.date)}</b><button onclick="lanEdit('date')">Alterar</button></div>
+      </div>
+      <div class="wz-tot"><span>Total</span><strong>${formatMoney(tot)}</strong></div>`;
+    }
+    f=`<button class="btn green" onclick="lanSave()">✓ Salvar ${pay?"pagamento":"compra"}</button><button class="btn sec" onclick="lanBack()">‹ Voltar para editar</button>`;col=true;
+  }else{
+    const r=lan.rec;
+    h=`<div class="wz-ok">✓</div><h2>${r.pay?"Pagamento registrado!":"Compra registrada!"}</h2>
+    <div class="wz-card" style="margin:16px 0 12px">${r.pay
+      ?`<div class="wz-r"><span>💸 Valor pago</span><b>${formatMoney(r.value)}</b></div><div class="wz-r"><span>📅 Data</span><b>${brDate(r.date)}</b></div><div class="wz-r"><span>✏️ Descrição</span><b>${esc(r.desc)}</b></div>`
+      :r.items.map(i=>`<div class="wz-r"><b>${esc(i.description)}</b><b style="flex:none">${formatMoney(i.value)}</b></div>`).join("")+`<div class="wz-r"><span>📅 Data</span><b>${brDate(r.date)}</b></div><div class="wz-r"><b>Total</b><b style="flex:none">${formatMoney(r.total)}</b></div>`}</div>`;
+    f=`<button class="btn go" onclick="lanOpen()">＋ Novo lançamento</button><button class="btn sec" onclick="lanClose()">Fechar</button>`;col=true;
+  }
+  const top=s==="type"?"Novo lançamento":s==="done"?"Tudo pronto!":`Passo ${idx+1} de ${flow.length}`;
+  const prog=(lan.type&&s!=="done")?`<div class="wz-prog">${flow.map((n,i)=>`<div class="wz-s ${i<idx?"ok":i===idx?"now":""}"><div></div><span>${LAN_LABEL[n]}</span></div>`).join("")}</div>`:"";
+  el.innerHTML=`<div class="wz-in"><div class="wz-top"><span>${top}</span><button class="wz-x" aria-label="Fechar" onclick="lanCancel()">✕</button></div>${prog}</div><div class="wz-body"><div class="wz-in">${h}</div></div><div class="wz-foot"><div class="wz-in ${col?"col":""}">${f}</div></div>`;
+  el.style.display="flex";
+  el.querySelector(".wz-body").scrollTop=reset?0:old;
+}
+
+/* ===== Compromisso médico: bloqueia a manhã ou a tarde inteira ===== */
+const PERIOD_LABEL={manha:"Manhã",tarde:"Tarde"};
+function apptPeriod(a){return a&&a.appointmentType==="personal"?((a.procedures&&a.procedures[0]&&a.procedures[0].period)||null):null}
+function periodOfTime(t){return String(t)<"12:00"?"manha":"tarde"}
+function blockedPeriods(date,exceptId){
+  const s=new Set();
+  appointments.forEach(a=>{if(a.date===date&&Number(a.id)!==Number(exceptId)){const p=apptPeriod(a);if(p)s.add(p)}});
+  return s;
+}
+function slotBlocked(date,t,exceptId){return blockedPeriods(date,exceptId).has(periodOfTime(t))}
+
+const PW_FLOW=["date","period","confirm"],PW_LABEL={date:"Data",period:"Período",confirm:"Confirmação"};
+let pw={open:false};
+function pwOpen(id){
+  const a=id?appointments.find(x=>Number(x.id)===Number(id)):null;
+  pw={open:true,step:a?"confirm":"date",date:a?a.date:null,period:a?apptPeriod(a):null,month:(a?a.date:selectedDate).slice(0,7),busy:false,editingId:a?a.id:null,fromReview:false,rec:null};
+  document.body.classList.add("wiz-open");pwRender(true);
+}
+function pwClose(){
+  pw.open=false;pw.busy=false;document.body.classList.remove("wiz-open");
+  $("pw").style.display="none";$("pw").innerHTML="";openPage("agenda");
+}
+function pwCancel(){
+  if(pw.step!=="done"&&pw.date&&!pw.editingId&&!confirm("Cancelar este compromisso? O que você escolheu será perdido."))return;
+  pwClose();
+}
+function pwGo(n){pw.step=n;pwRender(true)}
+function pwEdit(n){pw.fromReview=true;pwGo(n)}
+function pwBack(){
+  if(pw.fromReview){pw.fromReview=false;pwGo("confirm");return}
+  pwGo(pw.step==="confirm"?"period":"date");
+}
+function pwMonth(n){const[Y,M]=pw.month.split("-").map(Number);pw.month=isoD(new Date(Y,M-1+n,1)).slice(0,7);pwRender()}
+function pwDate(x){
+  pw.date=x;
+  if(pw.period&&blockedPeriods(x,pw.editingId).has(pw.period)){pw.period=null;pw.fromReview=false;toast("Esse período já está bloqueado neste dia");pwGo("period");return}
+  if(pw.fromReview&&pw.period){pw.fromReview=false;pwGo("confirm");return}
+  pw.fromReview=false;pwGo("period");
+}
+function pwPeriod(p){
+  if(blockedPeriods(pw.date,pw.editingId).has(p)){toast("Esse período já está bloqueado neste dia");return}
+  pw.period=p;pw.fromReview=false;pwGo("confirm");
+}
+async function pwSave(force){
+  if(pw.busy)return;
+  const date=pw.date,period=pw.period;
+  if(!date||!period){toast("Faltou alguma informação");return}
+  if(blockedPeriods(date,pw.editingId).has(period)){toast("Esse período já está bloqueado neste dia");return}
+  const conflicts=appointments.filter(a=>a.date===date&&Number(a.id)!==Number(pw.editingId)&&a.appointmentType!=="personal"&&periodOfTime(a.time)===period).length;
+  if(conflicts&&force!==true){
+    openSheet(`<h3>Já existe atendimento</h3><p>Há ${conflicts} atendimento${conflicts>1?"s":""} marcado${conflicts>1?"s":""} neste período. Eles continuam na agenda. Deseja bloquear mesmo assim?</p>
+    <button class="btn full" onclick="closeSheet();pwSave(true)">Sim, bloquear mesmo assim</button><button class="btn sec full" onclick="closeSheet()">Voltar</button>`);
+    return;
+  }
+  pw.busy=true;
+  const wasEditing=pw.editingId,tmpId=wasEditing||Date.now();
+  const old=wasEditing?appointments.find(a=>Number(a.id)===Number(wasEditing)):null;
+  const rec={id:tmpId,clientName:(old&&old.clientName)||"Médico",date,time:period==="manha"?"07:00":"12:00",notes:(old&&old.notes)||"",appointmentType:"personal",procedures:[{period}],total:0};
+  appointments=wasEditing?appointments.map(a=>Number(a.id)===Number(wasEditing)?rec:a):[...appointments,rec];
+  selectedDate=date;view="day";
+  pw.rec=rec;pw.busy=false;pw.step="done";pwRender(true);
+  if(!SUPABASE_CONFIGURADO)return;
+  const payload={client_name:rec.clientName,date,time:rec.time,notes:rec.notes,appointment_type:"personal",procedures:rec.procedures,total:0};
+  const r=wasEditing?await db.from("schedules").update(payload).eq("id",wasEditing).select():await db.from("schedules").insert(payload).select();
+  if(r.error){showError(r.error);await reloadSchedules();return}
+  if(!wasEditing&&r.data&&r.data[0]){appointments=appointments.map(a=>a.id===tmpId?{...a,id:r.data[0].id}:a)}
+}
+function pwRender(reset){
+  const el=$("pw");if(!pw.open){el.style.display="none";return}
+  const oldTop=el.querySelector(".wz-body")?.scrollTop||0,s=pw.step,idx=PW_FLOW.indexOf(s);
+  const back=`<button class="btn sec" onclick="pwBack()">‹ Voltar</button>`;
+  let h="",f="",col=false;
+  const ctx=pw.date&&s!=="date"?`<div class="wz-ctx"><span class="chip" style="margin:0">📅 ${shortDate(pw.date)}</span></div>`:"";
+  if(s==="date"){
+    const[Y,M]=pw.month.split("-").map(Number),first=new Date(Y,M-1,1),n=new Date(Y,M,0).getDate();
+    let g=["Seg","Ter","Qua","Qui","Sex","Sáb","Dom"].map(x=>`<div class="mh">${x}</div>`).join("")+Array.from({length:(first.getDay()+6)%7},()=>`<div class="mc off"></div>`).join("");
+    for(let i=1;i<=n;i++){const x=`${Y}-${pad(M)}-${pad(i)}`,c=appointments.filter(a=>a.date===x).length;g+=`<button class="mc ${x===todayISO()?"today":""} ${x===pw.date?"on":""}" onclick="pwDate('${x}')">${i}${c?`<i>${c}</i>`:""}</button>`}
+    h=`<div class="wz-ic">🩺</div><h2>Qual o dia do compromisso?</h2><p class="wz-sub">Toque no dia desejado.</p>
+    <div class="row" style="margin-bottom:12px"><button class="btn sec" onclick="pwDate(todayISO())">Hoje</button><button class="btn sec" onclick="pwDate(addDays(todayISO(),1))">Amanhã</button></div>
+    <div class="nav2"><button onclick="pwMonth(-1)" aria-label="Mês anterior">‹</button><div class="ttl">${MONTHS[M-1]} de ${Y}</div><button onclick="pwMonth(1)" aria-label="Próximo mês">›</button></div><div class="mgrid">${g}</div>`;
+    f=`<button class="btn sec" onclick="pwCancel()">Cancelar</button>`;
+  }else if(s==="period"){
+    const bl=blockedPeriods(pw.date,pw.editingId);
+    h=`<div class="wz-ic">🕐</div><h2>Em qual período?</h2><p class="wz-sub">O período escolhido ficará todo bloqueado.</p>${ctx}
+    <div class="hub" style="margin-top:16px">
+      <button class="hub-btn" onclick="pwPeriod('manha')"><span class="hi">🌅</span><span><b>Manhã</b><small>${bl.has("manha")?"Já bloqueada neste dia":"Bloqueia a manhã inteira"}</small></span></button>
+      <button class="hub-btn" onclick="pwPeriod('tarde')"><span class="hi">🌇</span><span><b>Tarde</b><small>${bl.has("tarde")?"Já bloqueada neste dia":"Bloqueia a tarde inteira"}</small></span></button>
+    </div>`;
+    f=back;
+  }else if(s==="confirm"){
+    h=`<div class="wz-ic">🩺</div><h2>Está tudo certo com o compromisso?</h2><p class="wz-sub">Confira as informações abaixo.</p>
+    <div class="wz-card">
+      <div class="wz-r"><span>📅 Data</span><b>${pw.date?longDate(pw.date):"-"}</b><button onclick="pwEdit('date')">Alterar</button></div>
+      <div class="wz-r"><span>🕐 Período</span><b>${pw.period?PERIOD_LABEL[pw.period]:"-"}</b><button onclick="pwEdit('period')">Alterar</button></div>
+    </div>
+    <p class="wz-sub" style="margin-top:14px">Nenhuma cliente poderá ser agendada neste período.</p>`;
+    f=`<button class="btn green" onclick="pwSave()">✓ Salvar compromisso</button><button class="btn sec" onclick="pwBack()">‹ Voltar para editar</button>`;col=true;
+  }else{
+    const r=pw.rec;
+    h=`<div class="wz-ok">✓</div><h2>Compromisso salvo!</h2>
+    <div class="wz-card" style="margin:16px 0 12px"><div class="wz-r"><span>📅 Data</span><b>${longDate(r.date)}</b></div><div class="wz-r"><span>🕐 Período</span><b>${PERIOD_LABEL[apptPeriod(r)]}</b></div></div>
+    <p class="wz-sub">Esse período está bloqueado na agenda.</p>`;
+    f=`<button class="btn go" onclick="pwClose()">Voltar para a agenda</button>`;col=true;
+  }
+  const top=s==="done"?"Tudo pronto!":`Passo ${idx+1} de ${PW_FLOW.length}`;
+  const prog=s!=="done"?`<div class="wz-prog">${PW_FLOW.map((n,i)=>`<div class="wz-s ${i<idx?"ok":i===idx?"now":""}"><div></div><span>${PW_LABEL[n]}</span></div>`).join("")}</div>`:"";
+  el.innerHTML=`<div class="wz-in"><div class="wz-top"><span>${top}</span><button class="wz-x" aria-label="Fechar" onclick="pwCancel()">✕</button></div>${prog}</div><div class="wz-body"><div class="wz-in">${h}</div></div><div class="wz-foot"><div class="wz-in ${col?"col":""}">${f}</div></div>`;
+  el.style.display="flex";
+  el.querySelector(".wz-body").scrollTop=reset?0:oldTop;
 }
 </script>
 </body>
