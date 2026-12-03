@@ -306,6 +306,7 @@ body.wiz-open{overflow:hidden}
 <div id="wiz"></div>
 <div id="lan"></div>
 <div id="pw"></div>
+  <input id="importFile" type="file" accept=".vcf,.csv,text/vcard,text/csv" style="display:none" onchange="readImportFile(this)">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
     const SUPABASE_URL = "https://qagegzvkebtaxizjilaq.supabase.co"; 
