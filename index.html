@@ -121,7 +121,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 button,.mc,.wz-slot,.wz-pc,.cl{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 input,select,textarea{font-size:max(16px,1rem)}
 /* ===== Assistente de novo agendamento ===== */
-#wiz,#lan,#pw{display:none;position:fixed;inset:0;z-index:30;background:var(--bg);flex-direction:column;overscroll-behavior:contain}
+#wiz,#lan,#pw,#ea{display:none;position:fixed;inset:0;z-index:30;background:var(--bg);flex-direction:column;overscroll-behavior:contain}
 body.wiz-open{overflow:hidden}
 .wz-in{width:100%;max-width:560px;margin:0 auto;padding:0 16px}
 .wz-top{display:flex;align-items:center;justify-content:space-between;padding-top:calc(12px + env(safe-area-inset-top));font-weight:800}
@@ -304,6 +304,7 @@ body.wiz-open{overflow:hidden}
 </div></div>
 
 <div id="wiz"></div>
+<div id="ea"></div>
 <div id="lan"></div>
 <div id="pw"></div>
   <input id="importFile" type="file" accept=".vcf,.csv,text/vcard,text/csv" style="display:none" onchange="readImportFile(this)">
@@ -458,15 +459,16 @@ let editingId=null,selectedProceduresForm=[],isPersonalCommitment=false,formClie
       appointments = schedulesResult.data.map(mapAppt);
       renderAll();
     }
-    async function deleteAppointment(id) {
-      if (!confirm("Deseja excluir este item?")) return;
+    async function deleteAppointment(id, skipConfirm) {
+      if (!skipConfirm && !confirm("Deseja excluir este item?")) return false;
 
       if (SUPABASE_CONFIGURADO) {
         const result = await db.from("schedules").delete().eq("id", id);
-        if (result.error) return showError(result.error);
+        if (result.error) { showError(result.error); return false; }
       }
       appointments = appointments.filter(item => Number(item.id) !== Number(id));
       renderAll();
+      return true;
     }
 
     function openProcSheet(id) {
@@ -787,14 +789,172 @@ function renderAgenda(){
 }
 function openAppt(id){
   const a=appointments.find(x=>Number(x.id)===Number(id));if(!a)return;
-  const p=a.appointmentType==="personal",ph=waOk(a);
+  const p=a.appointmentType==="personal";
   openSheet(`<h3>${esc(a.clientName)}</h3><p class="lbl">${apptPeriod(a)?`${brDate(a.date)} · ${PERIOD_LABEL[apptPeriod(a)]} inteira bloqueada`:`${brDate(a.date)} às ${a.time}`}</p>
   <div>${p?`<span class="chip">Compromisso pessoal</span>`:a.procedures.map(x=>`<span class="chip">${esc(x.name)} · ${formatMoney(x.price)}</span>`).join("")}</div>
   ${a.notes?`<p>Obs: ${esc(a.notes)}</p>`:""}<p class="big">${p?"Sem valor":formatMoney(a.total)}</p>
-  ${!p&&ph?`<a class="btn green full" target="_blank" rel="noopener" href="${waLink(a)}">Enviar confirmação pelo WhatsApp</a>`:""}
-  <button class="btn sec full" onclick="closeSheet();${apptPeriod(a)?`pwOpen(${a.id})`:`editAppointment(${a.id})`}">Editar</button>
-  <button class="btn danger full" onclick="closeSheet();deleteAppointment(${a.id})">Excluir</button>
+  <button class="btn sec full" onclick="openApptEdit(${a.id})">✏️ Editar</button>
+  ${p?"":`<button class="btn green full" onclick="openApptMsg(${a.id})">💬 Enviar mensagem</button>`}
   <button class="btn full" style="background:var(--gray);color:var(--ink)" onclick="closeSheet()">Fechar</button>`);
+}
+const sheetClose=`<button class="btn full" style="background:var(--gray);color:var(--ink)" onclick="closeSheet()">Fechar</button>`;
+
+/* ---------- Editar: o que a pessoa quer mudar ---------- */
+function openApptEdit(id){
+  const a=appointments.find(x=>Number(x.id)===Number(id));if(!a)return;
+  if(a.appointmentType==="personal"){
+    openSheet(`<h3>Editar</h3><p class="lbl">${esc(a.clientName)} · ${brDate(a.date)}</p>
+    <button class="btn sec full" onclick="closeSheet();${apptPeriod(a)?`pwOpen(${a.id})`:`editAppointment(${a.id})`}">✏️ Editar compromisso</button>
+    <button class="btn danger full" onclick="askDeleteAppt(${a.id})">🗑️ Excluir</button>${sheetClose}`);return;
+  }
+  openSheet(`<h3>Editar</h3><p class="lbl">${esc(a.clientName)} · ${brDate(a.date)} às ${a.time}</p>
+  <button class="btn sec full" onclick="eaOpen(${a.id},'horario')">⏰ Editar horário</button>
+  <button class="btn sec full" onclick="eaOpen(${a.id},'data')">📅 Editar data</button>
+  <button class="btn sec full" onclick="eaOpen(${a.id},'proc')">💇 Editar procedimento</button>
+  <button class="btn danger full" onclick="askDeleteAppt(${a.id})">🗑️ Excluir</button>${sheetClose}`);
+}
+function askDeleteAppt(id){
+  const a=appointments.find(x=>Number(x.id)===Number(id));if(!a)return;
+  openSheet(`<h3>Excluir agendamento?</h3><p><b>${esc(a.clientName)}</b><br>${apptPeriod(a)?`${brDate(a.date)} · ${PERIOD_LABEL[apptPeriod(a)]}`:`${brDate(a.date)} às ${a.time}`}</p>
+  <p class="lbl">Essa ação não pode ser desfeita.</p>
+  <button class="btn danger full" onclick="confirmDeleteAppt(${a.id})">Sim, excluir</button>
+  <button class="btn sec full" onclick="closeSheet()">Não, manter</button>`);
+}
+async function confirmDeleteAppt(id){closeSheet();if(await deleteAppointment(id,true))toast("Agendamento excluído")}
+
+/* ---------- Editar uma coisa só (horário, data ou procedimento) ---------- */
+let ea={open:false,id:null,kind:null,step:"pick",date:null,time:null,month:"",procs:[],busy:false,rec:null};
+const EA_TITLE={horario:"Editar horário",data:"Editar data",proc:"Editar procedimento"};
+function eaOpen(id,kind){
+  const a=appointments.find(x=>Number(x.id)===Number(id));if(!a)return;
+  closeSheet();
+  Object.assign(ea,{open:true,id:a.id,kind,step:"pick",date:a.date,time:a.time,month:a.date.slice(0,7),procs:a.procedures.map(x=>({...x})),busy:false,rec:null});
+  document.body.classList.add("wiz-open");eaRender(true);
+}
+function eaClose(){ea.open=false;ea.busy=false;document.body.classList.remove("wiz-open");$("ea").style.display="none";renderAll()}
+function eaCur(){return appointments.find(x=>Number(x.id)===Number(ea.id))}
+function eaGo(step){ea.step=step;eaRender(true)}
+function eaTime(t,busy,blocked){
+  const a=eaCur();if(!a)return;
+  if(t===a.time){toast("Esse já é o horário marcado. Escolha outro.");return}
+  if(blocked){toast("Horário bloqueado por compromisso médico");return}
+  if(busy){openSheet(`<h3>Horário ocupado</h3><p>Já existe um atendimento às ${t} neste dia. Deseja usar esse horário mesmo assim?</p><button class="btn full" onclick="closeSheet();eaTime('${t}',false,false)">Sim, usar mesmo assim</button><button class="btn sec full" onclick="closeSheet()">Escolher outro horário</button>`);return}
+  ea.time=t;eaGo("review");
+}
+function eaDate(x){
+  const a=eaCur();if(!a)return;
+  if(x===a.date){toast("Essa já é a data marcada. Escolha outra.");return}
+  if(slotBlocked(x,a.time,a.id)){alert("Nesta data o período do horário "+a.time+" está bloqueado por um compromisso médico. Escolha outra data, ou mude o horário depois.");return}
+  ea.date=x;eaGo("review");
+}
+function eaMonth(n){const[Y,M]=ea.month.split("-").map(Number);ea.month=isoD(new Date(Y,M-1+n,1)).slice(0,7);eaRender()}
+function eaProc(id){
+  if(ea.procs.some(x=>Number(x.id)===Number(id)))ea.procs=ea.procs.filter(x=>Number(x.id)!==Number(id));
+  else{const p=procedures.find(x=>Number(x.id)===Number(id));if(p)ea.procs.push({id:p.id,name:p.name,price:Number(p.price||0),variablePrice:Boolean(p.variablePrice)})}
+  eaRender();
+}
+function eaPrice(id,v){ea.procs=ea.procs.map(i=>Number(i.id)===Number(id)?{...i,price:Number(v||0)}:i);const t=$("eaTotal");if(t)t.innerText=formatMoney(ea.procs.reduce((s,i)=>s+Number(i.price||0),0))}
+function eaNextProc(){if(!ea.procs.length){toast("Escolha pelo menos um procedimento");return}eaGo("review")}
+async function saveApptChange(id,patch){
+  const old=appointments.find(x=>Number(x.id)===Number(id));if(!old)return null;
+  const rec={...old,...patch};
+  if(patch.procedures)rec.total=rec.procedures.reduce((s,i)=>s+Number(i.price||0),0);
+  appointments=appointments.map(x=>Number(x.id)===Number(id)?rec:x);
+  if(SUPABASE_CONFIGURADO){
+    const payload={client_name:rec.clientName,date:rec.date,time:rec.time,notes:rec.notes||"",appointment_type:rec.appointmentType,procedures:rec.procedures,total:rec.total};
+    const r=await db.from("schedules").update(payload).eq("id",id).select();
+    if(r.error){showError(r.error);await reloadSchedules();return null}
+  }
+  return rec;
+}
+async function eaSave(){
+  if(ea.busy)return;const a=eaCur();if(!a)return;
+  let patch;
+  if(ea.kind==="horario"){
+    if(slotBlocked(a.date,ea.time,a.id)){alert("Esse horário está bloqueado por um compromisso médico. Escolha outro horário.");eaGo("pick");return}
+    patch={time:ea.time};
+  }else if(ea.kind==="data"){
+    if(slotBlocked(ea.date,a.time,a.id)){alert("Essa data está bloqueada por um compromisso médico. Escolha outra data.");eaGo("pick");return}
+    patch={date:ea.date};
+  }else{
+    if(!ea.procs.length){toast("Escolha pelo menos um procedimento");eaGo("pick");return}
+    patch={procedures:ea.procs.map(i=>({...i,price:Number(i.price||0)}))};
+  }
+  ea.busy=true;eaRender();
+  const rec=await saveApptChange(ea.id,patch);
+  ea.busy=false;
+  if(!rec){eaRender();return}
+  selectedDate=rec.date;ea.rec=rec;eaGo("done");
+}
+function eaRender(reset){
+  const el=$("ea");if(!ea.open){el.style.display="none";return}
+  const a=eaCur();if(!a){eaClose();return}
+  const old=document.querySelector("#ea .wz-body")?.scrollTop||0,s=ea.step;let h="",f="",col=false;
+  const ctx=`<div class="wz-ctx"><span class="chip" style="margin:0">👤 ${esc(a.clientName)}</span></div>`;
+  if(s==="pick"&&ea.kind==="horario"){
+    const busy=new Set(appointments.filter(x=>x.date===a.date&&Number(x.id)!==Number(a.id)).map(x=>x.time)),ts=[];
+    for(let m=420;m<=1230;m+=30)ts.push(`${pad(Math.floor(m/60))}:${pad(m%60)}`);if(!ts.includes(a.time)){ts.push(a.time);ts.sort()}
+    h=`<div class="wz-ic">⏰</div><h2>Qual o novo horário?</h2><p class="wz-sub">Agendado hoje para ${brDate(a.date)} às ${fmtHour(a.time)}. Toque no novo horário.</p>${ctx}<div class="wz-slots">${ts.map(t=>{const bl=slotBlocked(a.date,t,a.id),cur=t===a.time;return `<button class="wz-slot ${cur?"on":""} ${!cur&&(busy.has(t)||bl)?"busy":""}" onclick="eaTime('${t}',${busy.has(t)},${bl})">${t}${cur?"<small>atual</small>":bl?"<small>bloqueado</small>":busy.has(t)?"<small>ocupado</small>":""}</button>`}).join("")}</div>`;
+    f=`<button class="btn sec" onclick="eaClose()">Cancelar</button>`;
+  }else if(s==="pick"&&ea.kind==="data"){
+    const[Y,M]=ea.month.split("-").map(Number),first=new Date(Y,M-1,1),n=new Date(Y,M,0).getDate();
+    let g=["Seg","Ter","Qua","Qui","Sex","Sáb","Dom"].map(x=>`<div class="mh">${x}</div>`).join("")+Array.from({length:(first.getDay()+6)%7},()=>`<div class="mc off"></div>`).join("");
+    for(let i=1;i<=n;i++){const x=`${Y}-${pad(M)}-${pad(i)}`,c=appointments.filter(z=>z.date===x).length;g+=`<button class="mc ${x===todayISO()?"today":""} ${x===a.date?"on":""}" onclick="eaDate('${x}')">${i}${c?`<i>${c}</i>`:""}</button>`}
+    h=`<div class="wz-ic">📅</div><h2>Qual a nova data?</h2><p class="wz-sub">Agendado hoje para ${brDate(a.date)} às ${fmtHour(a.time)}. Toque na nova data.</p>${ctx}<div class="nav2"><button onclick="eaMonth(-1)" aria-label="Mês anterior">‹</button><div class="ttl">${MONTHS[M-1]} de ${Y}</div><button onclick="eaMonth(1)" aria-label="Próximo mês">›</button></div><div class="mgrid">${g}</div><p class="wz-sub" style="margin-top:12px;font-size:.85rem">O número roxo mostra quantos atendimentos já existem no dia.</p>`;
+    f=`<button class="btn sec" onclick="eaClose()">Cancelar</button>`;
+  }else if(s==="pick"){
+    const sel=new Set(ea.procs.map(x=>Number(x.id))),n=sel.size;
+    h=`<div class="wz-ic">💇</div><h2>Quais procedimentos?</h2><p class="wz-sub">Toque para marcar ou desmarcar. Pode escolher mais de um.</p>${ctx}<div class="wz-pg">${procedures.map(p=>{const on=sel.has(Number(p.id));return `<button class="wz-pc ${on?"on":""}" onclick="eaProc(${p.id})">${on?"✓ ":""}${esc(p.name)}</button>`}).join("")||`<div class="empty" style="grid-column:1/-1">Cadastre procedimentos na aba Serviços.</div>`}</div><p class="wz-sub" style="margin-top:12px">${n?`${n} escolhido${n>1?"s":""}`:"Nenhum escolhido ainda"}</p>`;
+    f=`<button class="btn sec" onclick="eaClose()">Cancelar</button><button class="btn go ${n?"":"off"}" onclick="eaNextProc()">Avançar ›</button>`;
+  }else if(s==="review"){
+    let rows="",warn="";
+    if(ea.kind==="horario"){
+      rows=`<div class="wz-r"><span>📅 Data</span><b>${brDate(a.date)}</b></div><div class="wz-r"><span>⏰ Horário</span><b><s style="color:var(--mute);font-weight:600">${fmtHour(a.time)}</s> → ${fmtHour(ea.time)}</b></div>`;
+    }else if(ea.kind==="data"){
+      rows=`<div class="wz-r"><span>📅 Data</span><b><s style="color:var(--mute);font-weight:600">${brDate(a.date)}</s> → ${brDate(ea.date)}</b></div><div class="wz-r"><span>⏰ Horário</span><b>${fmtHour(a.time)}</b></div>`;
+      if(appointments.some(x=>x.date===ea.date&&x.time===a.time&&Number(x.id)!==Number(a.id)))warn=`<div class="note">⚠️ Já existe outro atendimento às ${fmtHour(a.time)} nesta data.</div>`;
+    }else{
+      const ed=ea.procs.some(i=>i.variablePrice||i.freePrice);
+      rows=`<div class="wz-r" style="display:block"><span>💇 Procedimentos</span>${ea.procs.map(i=>`<div class="wz-r" style="border:0;padding:6px 0"><b>${esc(i.name)}</b>${i.variablePrice||i.freePrice?`<input class="wz-price" type="number" inputmode="decimal" value="${i.price}" oninput="eaPrice(${i.id},this.value)">`:`<b style="flex:none">${formatMoney(i.price)}</b>`}</div>`).join("")}</div>`;
+      warn=ed?`<p class="wz-sub" style="font-size:.85rem">Os valores em caixa podem ser ajustados nesta tela.</p>`:"";
+    }
+    h=`<div class="wz-ic">💜</div><h2>Confirmar alteração?</h2><p class="wz-sub">Confira antes de salvar.</p><div class="wz-card"><div class="wz-r"><span>👤 Cliente</span><b>${esc(a.clientName)}</b></div>${rows}</div>${ea.kind==="proc"?`<div class="wz-tot"><span>Valor total</span><strong id="eaTotal">${formatMoney(ea.procs.reduce((x,i)=>x+Number(i.price||0),0))}</strong></div>`:""}${warn}`;
+    f=`<button class="btn green" ${ea.busy?"disabled":""} onclick="eaSave()">${ea.busy?"Salvando...":"✓ Salvar e confirmar alteração"}</button><button class="btn sec" onclick="eaGo('pick')">‹ Voltar</button>`;col=true;
+  }else{
+    const r=ea.rec||a,ph=waOk(r),msgBtn=ph&&ea.kind!=="proc";
+    h=`<div class="wz-ok">💜</div><h2>Alteração salva com sucesso! 💜</h2><div class="wz-card" style="margin:16px 0 12px"><div class="wz-r"><span>👤 Cliente</span><b>${esc(r.clientName)}</b></div><div class="wz-r"><span>📅 Data e horário</span><b>${whenText(r.date,r.time)}</b></div>${r.procedures.map(i=>`<div class="wz-r"><b>${esc(i.name)}</b><b style="flex:none">${formatMoney(i.price)}</b></div>`).join("")}<div class="wz-r"><b>Total</b><b style="flex:none">${formatMoney(r.total)}</b></div></div>`;
+    f=(msgBtn?`<a class="btn green" target="_blank" rel="noopener" href="${waLink(r)}">💬 Enviar confirmação pelo WhatsApp</a>`:"")+`<button class="btn sec" onclick="eaClose()">Voltar para a agenda</button>`;col=true;
+  }
+  const idx=s==="pick"?0:s==="review"?1:2,prog=["Escolher","Confirmar"].map((n,i)=>`<div class="wz-s ${idx===2||i<idx?"ok":i===idx?"now":""}"><div></div><span>${n}</span></div>`).join("");
+  el.innerHTML=`<div class="wz-in"><div class="wz-top"><span>${EA_TITLE[ea.kind]}</span><button class="wz-x" aria-label="Fechar" onclick="eaClose()">✕</button></div><div class="wz-prog">${prog}</div></div><div class="wz-body"><div class="wz-in">${h}</div></div><div class="wz-foot"><div class="wz-in ${col?"col":""}">${f}</div></div>`;
+  el.style.display="flex";
+  document.querySelector("#ea .wz-body").scrollTop=reset?0:old;
+}
+
+/* ---------- Enviar mensagem (confirmação de novo ou lembrete) ---------- */
+function openApptMsg(id){
+  const a=appointments.find(x=>Number(x.id)===Number(id));if(!a)return;
+  const ph=waOk(a);
+  openSheet(`<h3>Enviar mensagem</h3><p class="lbl">${esc(a.clientName)} · ${brDate(a.date)} às ${a.time}</p>
+  ${ph?`<a class="btn green full" target="_blank" rel="noopener" href="${waLink(a)}" onclick="setTimeout(closeSheet,400)">💬 Enviar confirmação novamente</a>
+  <button class="btn sec full" onclick="sendReminder(${a.id})">⏰ Enviar lembrete</button>`
+  :`<div class="note">Esta cliente não tem um WhatsApp válido cadastrado.</div><button class="btn full" data-n="${esc(a.clientName)}" onclick="fixPhone(this.dataset.n)">Cadastrar WhatsApp</button>`}
+  ${sheetClose}`);
+}
+function reminderGreeting(){const h=new Date().getHours();return h>=5&&h<12?"bom dia":h>=12&&h<18?"boa tarde":"boa noite"}
+function reminderMessage(a){
+  const hoje=todayISO(),amanha=addDays(hoje,1);
+  const quando=a.date===hoje?"hoje":a.date===amanha?"amanhã":`no dia ${brDate(a.date).slice(0,5)}`;
+  return `Oi, ${reminderGreeting()}! 💜 Passando para lembrar que você tem um horário agendado ${quando} às ${fmtHour(a.time)}. Espero você!`;
+}
+function sendReminder(id){
+  const a=appointments.find(x=>Number(x.id)===Number(id));if(!a)return;
+  const n=waDigits(a.phone||phoneFor(a.clientName));
+  if(n.length<12||n.length>13){toast("WhatsApp da cliente inválido");return}
+  const link=document.createElement("a");
+  link.href=`https://wa.me/${n}?text=${encodeURIComponent(reminderMessage(a))}`;link.target="_blank";link.rel="noopener";
+  document.body.appendChild(link);link.click();link.remove();
+  setTimeout(closeSheet,400);
 }
 
 /* ---------- Clientes ---------- */
@@ -815,7 +975,17 @@ function allClients(){
   return [...clients,...old].sort((a,b)=>fullName(a).localeCompare(fullName(b),"pt-BR"));
 }
 function phoneFor(name){const c=clients.find(x=>normalizeText(fullName(x))===normalizeText(name));return c?.phone||""}
-const waDigits=raw=>{let n=String(raw||"").replace(/\D/g,"").replace(/^0+/,"");if(!n)return "";if(n.length<=11)n="55"+n;return n};
+const WA_DDD_PADRAO="31"; // DDD usado quando o número cadastrado vem sem DDD
+const waDigits=raw=>{
+  let n=String(raw||"").replace(/\D/g,"").replace(/^0+/,"");if(!n)return "";
+  // já completo (55 + DDD + número): não mexe
+  if((n.length===12||n.length===13)&&n.startsWith("55"))return n;
+  // sem DDD: 8 dígitos (fixo) ou 9 dígitos começando com 9 (celular) -> acrescenta o DDD padrão
+  if(n.length===8||(n.length===9&&n[0]==="9"))n=WA_DDD_PADRAO+n;
+  // com DDD (10 ou 11 dígitos): acrescenta só o código do país
+  if(n.length===10||n.length===11)n="55"+n;
+  return n;
+};
 const waOk=a=>{const n=waDigits(a.phone||phoneFor(a.clientName));return n.length>=12&&n.length<=13};
 function fixPhone(name){const c=clients.find(x=>normalizeText(fullName(x))===normalizeText(name));openClientSheet(c?c.id:null,false,name)}
 function waLink(a){
