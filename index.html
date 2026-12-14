@@ -203,11 +203,11 @@ body.wiz-open{overflow:hidden}
 <section id="page-novo" class="page-section">
   <div class="card">
     <h3 id="formTitle">Novo atendimento</h3>
-    <label class="tog"><input id="personalCommitment" type="checkbox" onchange="togglePersonalCommitment()"> Compromisso pessoal / Médico</label>
+    <label class="tog"><input id="personalCommitment" type="checkbox" onchange="togglePersonalCommitment()"> Compromisso pessoal</label>
   </div>
   <div class="card" id="clientBlock">
     <p class="step"><i>1</i><span id="clientNameLabel">Cliente</span></p>
-    <div id="personalName" style="display:none"><input id="clientName" placeholder="Ex: Médico"></div>
+    <div id="personalName" style="display:none"><input id="clientName" placeholder="Ex: Médico, reunião, viagem"></div>
     <div id="clientPicker">
       <div id="chosen"></div>
       <div id="pickArea"><input id="clientSearch" placeholder="🔍 Digite o nome da cliente" oninput="renderClientPicker()"><div class="pick" id="pickList"></div>
@@ -760,7 +760,7 @@ const TONES=["pink","lilac","yellow","mint"];
 const tone=a=>a.appointmentType==="personal"?"gray":TONES[Math.abs(Number(a.procedures[0]?.id||0))%4];
 function apptCard(a,compact){
   const p=a.appointmentType==="personal";
-  return `<button class="ap ${tone(a)}" onclick="openAppt(${a.id})"><b class="tm">${apptPeriod(a)?PERIOD_LABEL[apptPeriod(a)]:a.time}</b><span class="nm">${esc(a.clientName)}</span><span class="pr">${p?(apptPeriod(a)?"Período todo bloqueado":"Compromisso pessoal"):a.procedures.map(x=>esc(x.name)).join(" + ")}</span>${compact?"":`<span class="vl">${p?"Sem valor":formatMoney(a.total)}</span>`}</button>`;
+  return `<button class="ap ${tone(a)}" onclick="openAppt(${a.id})"><b class="tm">${apptPeriod(a)?blockText(a):a.time}</b><span class="nm">${esc(a.clientName)}</span><span class="pr">${p?(apptPeriod(a)==="horas"?"Agenda bloqueada":apptPeriod(a)?"Período todo bloqueado":"Compromisso pessoal"):a.procedures.map(x=>esc(x.name)).join(" + ")}</span>${compact?"":`<span class="vl">${p?"Sem valor":formatMoney(a.total)}</span>`}</button>`;
 }
 function renderAgenda(){
   const body=$("agendaBody");if(!body)return;
@@ -790,8 +790,8 @@ function renderAgenda(){
 function openAppt(id){
   const a=appointments.find(x=>Number(x.id)===Number(id));if(!a)return;
   const p=a.appointmentType==="personal";
-  openSheet(`<h3>${esc(a.clientName)}</h3><p class="lbl">${apptPeriod(a)?`${brDate(a.date)} · ${PERIOD_LABEL[apptPeriod(a)]} inteira bloqueada`:`${brDate(a.date)} às ${a.time}`}</p>
-  <div>${p?`<span class="chip">Compromisso pessoal</span>`:a.procedures.map(x=>`<span class="chip">${esc(x.name)} · ${formatMoney(x.price)}</span>`).join("")}</div>
+  openSheet(`<h3>${esc(a.clientName)}</h3><p class="lbl">${apptPeriod(a)?`${brDate(a.date)} · ${apptPeriod(a)==="horas"?blockText(a)+" bloqueado":blockText(a)+" inteira bloqueada"}`:`${brDate(a.date)} às ${a.time}`}</p>
+  <div>${p?`<span class="chip">${apptPeriod(a)?(apptKind(a)==="outro"?"Outro compromisso":"Compromisso médico"):"Compromisso pessoal"}</span>`:a.procedures.map(x=>`<span class="chip">${esc(x.name)} · ${formatMoney(x.price)}</span>`).join("")}</div>
   ${a.notes?`<p>Obs: ${esc(a.notes)}</p>`:""}<p class="big">${p?"Sem valor":formatMoney(a.total)}</p>
   <button class="btn sec full" onclick="openApptEdit(${a.id})">✏️ Editar</button>
   ${p?"":`<button class="btn green full" onclick="openApptMsg(${a.id})">💬 Enviar mensagem</button>`}
@@ -811,11 +811,12 @@ function openApptEdit(id){
   <button class="btn sec full" onclick="eaOpen(${a.id},'horario')">⏰ Editar horário</button>
   <button class="btn sec full" onclick="eaOpen(${a.id},'data')">📅 Editar data</button>
   <button class="btn sec full" onclick="eaOpen(${a.id},'proc')">💇 Editar procedimento</button>
+  <button class="btn sec full" onclick="eaOpen(${a.id},'valor')">💰 Editar valor</button>
   <button class="btn danger full" onclick="askDeleteAppt(${a.id})">🗑️ Excluir</button>${sheetClose}`);
 }
 function askDeleteAppt(id){
   const a=appointments.find(x=>Number(x.id)===Number(id));if(!a)return;
-  openSheet(`<h3>Excluir agendamento?</h3><p><b>${esc(a.clientName)}</b><br>${apptPeriod(a)?`${brDate(a.date)} · ${PERIOD_LABEL[apptPeriod(a)]}`:`${brDate(a.date)} às ${a.time}`}</p>
+  openSheet(`<h3>Excluir agendamento?</h3><p><b>${esc(a.clientName)}</b><br>${apptPeriod(a)?`${brDate(a.date)} · ${blockText(a)}`:`${brDate(a.date)} às ${a.time}`}</p>
   <p class="lbl">Essa ação não pode ser desfeita.</p>
   <button class="btn danger full" onclick="confirmDeleteAppt(${a.id})">Sim, excluir</button>
   <button class="btn sec full" onclick="closeSheet()">Não, manter</button>`);
@@ -824,11 +825,11 @@ async function confirmDeleteAppt(id){closeSheet();if(await deleteAppointment(id,
 
 /* ---------- Editar uma coisa só (horário, data ou procedimento) ---------- */
 let ea={open:false,id:null,kind:null,step:"pick",date:null,time:null,month:"",procs:[],busy:false,rec:null};
-const EA_TITLE={horario:"Editar horário",data:"Editar data",proc:"Editar procedimento"};
+const EA_TITLE={horario:"Editar horário",data:"Editar data",proc:"Editar procedimento",valor:"Editar valor"};
 function eaOpen(id,kind){
   const a=appointments.find(x=>Number(x.id)===Number(id));if(!a)return;
   closeSheet();
-  Object.assign(ea,{open:true,id:a.id,kind,step:"pick",date:a.date,time:a.time,month:a.date.slice(0,7),procs:a.procedures.map(x=>({...x})),busy:false,rec:null});
+  Object.assign(ea,{open:true,id:a.id,kind,step:kind==="valor"?"valor":"pick",date:a.date,time:a.time,month:a.date.slice(0,7),procs:a.procedures.map(x=>({...x})),busy:false,rec:null});
   document.body.classList.add("wiz-open");eaRender(true);
 }
 function eaClose(){ea.open=false;ea.busy=false;document.body.classList.remove("wiz-open");$("ea").style.display="none";renderAll()}
@@ -837,14 +838,14 @@ function eaGo(step){ea.step=step;eaRender(true)}
 function eaTime(t,busy,blocked){
   const a=eaCur();if(!a)return;
   if(t===a.time){toast("Esse já é o horário marcado. Escolha outro.");return}
-  if(blocked){toast("Horário bloqueado por compromisso médico");return}
+  if(blocked){toast("Horário bloqueado por compromisso");return}
   if(busy){openSheet(`<h3>Horário ocupado</h3><p>Já existe um atendimento às ${t} neste dia. Deseja usar esse horário mesmo assim?</p><button class="btn full" onclick="closeSheet();eaTime('${t}',false,false)">Sim, usar mesmo assim</button><button class="btn sec full" onclick="closeSheet()">Escolher outro horário</button>`);return}
   ea.time=t;eaGo("review");
 }
 function eaDate(x){
   const a=eaCur();if(!a)return;
   if(x===a.date){toast("Essa já é a data marcada. Escolha outra.");return}
-  if(slotBlocked(x,a.time,a.id)){alert("Nesta data o período do horário "+a.time+" está bloqueado por um compromisso médico. Escolha outra data, ou mude o horário depois.");return}
+  if(slotBlocked(x,a.time,a.id)){alert("Nesta data o período do horário "+a.time+" está bloqueado por um compromisso. Escolha outra data, ou mude o horário depois.");return}
   ea.date=x;eaGo("review");
 }
 function eaMonth(n){const[Y,M]=ea.month.split("-").map(Number);ea.month=isoD(new Date(Y,M-1+n,1)).slice(0,7);eaRender()}
@@ -871,11 +872,14 @@ async function eaSave(){
   if(ea.busy)return;const a=eaCur();if(!a)return;
   let patch;
   if(ea.kind==="horario"){
-    if(slotBlocked(a.date,ea.time,a.id)){alert("Esse horário está bloqueado por um compromisso médico. Escolha outro horário.");eaGo("pick");return}
+    if(slotBlocked(a.date,ea.time,a.id)){alert("Esse horário está bloqueado por um compromisso. Escolha outro horário.");eaGo("pick");return}
     patch={time:ea.time};
   }else if(ea.kind==="data"){
-    if(slotBlocked(ea.date,a.time,a.id)){alert("Essa data está bloqueada por um compromisso médico. Escolha outra data.");eaGo("pick");return}
+    if(slotBlocked(ea.date,a.time,a.id)){alert("Essa data está bloqueada por um compromisso. Escolha outra data.");eaGo("pick");return}
     patch={date:ea.date};
+  }else if(ea.kind==="valor"){
+    if(!ea.procs.length){toast("Este atendimento não tem procedimentos");return}
+    patch={procedures:ea.procs.map(i=>({...i,price:Math.max(0,Number(i.price||0))}))};
   }else{
     if(!ea.procs.length){toast("Escolha pelo menos um procedimento");eaGo("pick");return}
     patch={procedures:ea.procs.map(i=>({...i,price:Number(i.price||0)}))};
@@ -891,7 +895,10 @@ function eaRender(reset){
   const a=eaCur();if(!a){eaClose();return}
   const old=document.querySelector("#ea .wz-body")?.scrollTop||0,s=ea.step;let h="",f="",col=false;
   const ctx=`<div class="wz-ctx"><span class="chip" style="margin:0">👤 ${esc(a.clientName)}</span></div>`;
-  if(s==="pick"&&ea.kind==="horario"){
+  if(s==="valor"){
+    h=`<div class="wz-ic">💰</div><h2>Editar valor</h2><p class="wz-sub">Altere o valor de cada procedimento.</p>${ctx}${ea.procs.length?`<div class="wz-card">${ea.procs.map(i=>`<div class="wz-r"><b>${esc(i.name)}</b><input class="wz-price" type="number" inputmode="decimal" min="0" step="0.01" value="${i.price}" oninput="eaPrice(${i.id},this.value)" aria-label="Valor de ${esc(i.name)}"></div>`).join("")}</div><div class="wz-tot"><span>Valor total</span><strong id="eaTotal">${formatMoney(ea.procs.reduce((x,i)=>x+Number(i.price||0),0))}</strong></div>`:`<div class="empty">Este atendimento não tem procedimentos.</div>`}`;
+    f=`<button class="btn green" ${ea.busy?"disabled":""} onclick="eaSave()">${ea.busy?"Salvando...":"✓ Salvar e confirmar alteração"}</button><button class="btn sec" onclick="eaClose()">Cancelar</button>`;col=true;
+  }else if(s==="pick"&&ea.kind==="horario"){
     const busy=new Set(appointments.filter(x=>x.date===a.date&&Number(x.id)!==Number(a.id)).map(x=>x.time)),ts=[];
     for(let m=420;m<=1230;m+=30)ts.push(`${pad(Math.floor(m/60))}:${pad(m%60)}`);if(!ts.includes(a.time)){ts.push(a.time);ts.sort()}
     h=`<div class="wz-ic">⏰</div><h2>Qual o novo horário?</h2><p class="wz-sub">Agendado hoje para ${brDate(a.date)} às ${fmtHour(a.time)}. Toque no novo horário.</p>${ctx}<div class="wz-slots">${ts.map(t=>{const bl=slotBlocked(a.date,t,a.id),cur=t===a.time;return `<button class="wz-slot ${cur?"on":""} ${!cur&&(busy.has(t)||bl)?"busy":""}" onclick="eaTime('${t}',${busy.has(t)},${bl})">${t}${cur?"<small>atual</small>":bl?"<small>bloqueado</small>":busy.has(t)?"<small>ocupado</small>":""}</button>`}).join("")}</div>`;
@@ -921,11 +928,11 @@ function eaRender(reset){
     h=`<div class="wz-ic">💜</div><h2>Confirmar alteração?</h2><p class="wz-sub">Confira antes de salvar.</p><div class="wz-card"><div class="wz-r"><span>👤 Cliente</span><b>${esc(a.clientName)}</b></div>${rows}</div>${ea.kind==="proc"?`<div class="wz-tot"><span>Valor total</span><strong id="eaTotal">${formatMoney(ea.procs.reduce((x,i)=>x+Number(i.price||0),0))}</strong></div>`:""}${warn}`;
     f=`<button class="btn green" ${ea.busy?"disabled":""} onclick="eaSave()">${ea.busy?"Salvando...":"✓ Salvar e confirmar alteração"}</button><button class="btn sec" onclick="eaGo('pick')">‹ Voltar</button>`;col=true;
   }else{
-    const r=ea.rec||a,ph=waOk(r),msgBtn=ph&&ea.kind!=="proc";
+    const r=ea.rec||a,ph=waOk(r),msgBtn=ph&&ea.kind!=="proc"&&ea.kind!=="valor";
     h=`<div class="wz-ok">💜</div><h2>Alteração salva com sucesso! 💜</h2><div class="wz-card" style="margin:16px 0 12px"><div class="wz-r"><span>👤 Cliente</span><b>${esc(r.clientName)}</b></div><div class="wz-r"><span>📅 Data e horário</span><b>${whenText(r.date,r.time)}</b></div>${r.procedures.map(i=>`<div class="wz-r"><b>${esc(i.name)}</b><b style="flex:none">${formatMoney(i.price)}</b></div>`).join("")}<div class="wz-r"><b>Total</b><b style="flex:none">${formatMoney(r.total)}</b></div></div>`;
     f=(msgBtn?`<a class="btn green" target="_blank" rel="noopener" href="${waLink(r)}">💬 Enviar confirmação pelo WhatsApp</a>`:"")+`<button class="btn sec" onclick="eaClose()">Voltar para a agenda</button>`;col=true;
   }
-  const idx=s==="pick"?0:s==="review"?1:2,prog=["Escolher","Confirmar"].map((n,i)=>`<div class="wz-s ${idx===2||i<idx?"ok":i===idx?"now":""}"><div></div><span>${n}</span></div>`).join("");
+  const labs=ea.kind==="valor"?["Valores"]:["Escolher","Confirmar"],idx=s==="done"?labs.length:s==="review"?1:0,prog=labs.map((n,i)=>`<div class="wz-s ${idx===labs.length||i<idx?"ok":i===idx?"now":""}"><div></div><span>${n}</span></div>`).join("");
   el.innerHTML=`<div class="wz-in"><div class="wz-top"><span>${EA_TITLE[ea.kind]}</span><button class="wz-x" aria-label="Fechar" onclick="eaClose()">✕</button></div><div class="wz-prog">${prog}</div></div><div class="wz-body"><div class="wz-in">${h}</div></div><div class="wz-foot"><div class="wz-in ${col?"col":""}">${f}</div></div>`;
   el.style.display="flex";
   document.querySelector("#ea .wz-body").scrollTop=reset?0:old;
@@ -1077,7 +1084,7 @@ function renderClients(){
 
 /* ---------- Formulário de atendimento ---------- */
 function setFormDate(v){if(!v)return;selectedDate=v;$("clientDate").value=v;renderSlots()}
-function setFormTime(v){if(!isPersonalCommitment&&slotBlocked($("clientDate").value||selectedDate,v,editingId)){toast("Horário bloqueado por compromisso médico");return}formTime=v;$("clientTime").value=v;renderSlots()}
+function setFormTime(v){if(!isPersonalCommitment&&slotBlocked($("clientDate").value||selectedDate,v,editingId)){toast("Horário bloqueado por compromisso");return}formTime=v;$("clientTime").value=v;renderSlots()}
 function renderSlots(){
   const date=$("clientDate").value||selectedDate,busy=new Set(appointments.filter(a=>a.date===date&&Number(a.id)!==Number(editingId)).map(a=>a.time));
   const ts=[];for(let m=7*60;m<=20*60+30;m+=30)ts.push(`${pad(Math.floor(m/60))}:${pad(m%60)}`);if(formTime&&!ts.includes(formTime)){ts.push(formTime);ts.sort()}let h="";for(const t of ts){const bl=!isPersonalCommitment&&slotBlocked(date,t,editingId);h+=`<button class="slot ${t===formTime?"on":""} ${busy.has(t)||bl?"busy":""}" onclick="setFormTime('${t}')">${t}</button>`}
@@ -1104,7 +1111,7 @@ function togglePersonalCommitment(){
   $("clientPicker").style.display=isPersonalCommitment?"none":"block";
   $("personalName").style.display=isPersonalCommitment?"block":"none";
   $("clientNameLabel").innerText=isPersonalCommitment?"Compromisso":"Cliente";
-  if(isPersonalCommitment){selectedProceduresForm=[];if(!$("clientName").value.trim())$("clientName").value="Médico"}
+  if(isPersonalCommitment){selectedProceduresForm=[]}
   else if($("clientName").value.trim()==="Médico")$("clientName").value="";
   renderSelectedProcedures();updateFinalTotal();
 }
@@ -1176,7 +1183,7 @@ async function saveAppointment(){
   if(!clientName||!date||!time||(!personal&&!selectedProceduresForm.length)){
     alert(personal?"Preencha o compromisso, data e horário.":!clientName?"Escolha a cliente.":!selectedProceduresForm.length?"Escolha pelo menos um procedimento.":"Escolha data e horário.");return}
   const _o=editingId?appointments.find(a=>Number(a.id)===Number(editingId)):null;
-  if(!personal&&slotBlocked(date,time,editingId)&&!(_o&&_o.date===date&&_o.time===time)){alert("Esse horário está bloqueado por um compromisso médico. Escolha outro horário.");if(wiz.open){wiz.busy=false;wizGo(3)}return}
+  if(!personal&&slotBlocked(date,time,editingId)&&!(_o&&_o.date===date&&_o.time===time)){alert("Esse horário está bloqueado por um compromisso. Escolha outro horário.");if(wiz.open){wiz.busy=false;wizGo(3)}return}
   saving=true;
   const procs=personal?[]:selectedProceduresForm.map(i=>({...i,price:Number(i.price||0)}));
   const total=procs.reduce((s,i)=>s+i.price,0);
@@ -1329,7 +1336,7 @@ function wizNext4(){if(!selectedProceduresForm.length){toast("Escolha pelo menos
 function wizMonth(n){const[Y,M]=wiz.month.split("-").map(Number);wiz.month=isoD(new Date(Y,M-1+n,1)).slice(0,7);wizRender()}
 function wizDate(x){wiz.date=x;selectedDate=x;wiz.time=null;$("clientDate").value=x;wizGo(3)}
 function wizTime(t,busy,blocked){
-  if(blocked){toast("Horário bloqueado por compromisso médico");return}
+  if(blocked){toast("Horário bloqueado por compromisso");return}
   if(busy){openSheet(`<h3>Horário ocupado</h3><p>Já existe um atendimento às ${t} neste dia. Deseja agendar mesmo assim?</p><button class="btn full" onclick="closeSheet();wizTime('${t}',false)">Sim, agendar mesmo assim</button><button class="btn sec full" onclick="closeSheet()">Escolher outro horário</button>`);return}
   wiz.time=t;formTime=t;$("clientTime").value=t;
   if(wiz.fromReview&&selectedProceduresForm.length)wizGo(5);else wizGo(4);
@@ -1350,7 +1357,7 @@ function wizRender(reset){
     h=`<div class="wz-ic">💜</div><h2>Qual cliente deseja agendar?</h2><p class="wz-sub">Digite o nome e toque na cliente.</p>`+
     (formClient?`<div class="chosen">✓ ${esc(formClient)}<button onclick="formClient='';wizRender()">Trocar</button></div>`:
     `<input id="wzQ" placeholder="🔍 Digite o nome da cliente" autocomplete="off" value="${esc(wiz.q)}" oninput="wiz.q=this.value;wizList()"><div class="pick" id="wzList"></div><button class="btn sec full" style="margin-top:12px" onclick="openClientSheet(null,true,wiz.q.trim())">＋ Cadastrar nova cliente</button>`)+
-    `<button class="wz-link" onclick="wizPersonal()">📌 Compromisso pessoal / Médico</button>`;
+    `<button class="wz-link" onclick="wizPersonal()">📌 Compromisso pessoal</button>`;
     f=`<button class="btn go ${formClient?"":"off"}" onclick="wizNext1()">Avançar ›</button>`;
   }else if(s===2){
     const[Y,M]=wiz.month.split("-").map(Number),first=new Date(Y,M-1,1),n=new Date(Y,M,0).getDate();
@@ -1567,22 +1574,39 @@ function lanRender(reset){
   el.querySelector(".wz-body").scrollTop=reset?0:old;
 }
 
-/* ===== Compromisso médico: bloqueia a manhã ou a tarde inteira ===== */
-const PERIOD_LABEL={manha:"Manhã",tarde:"Tarde"};
+/* ===== Compromisso pessoal: Médico ou Outro, bloqueando manhã, tarde ou uma duração ===== */
+const PERIOD_LABEL={manha:"Manhã",tarde:"Tarde",horas:"Horas"};
+const toMin=t=>{const[h,m]=String(t).split(":").map(Number);return h*60+(m||0)};
+const minStr=m=>`${pad(Math.floor(m/60))}:${pad(m%60)}`;
 function apptPeriod(a){return a&&a.appointmentType==="personal"?((a.procedures&&a.procedures[0]&&a.procedures[0].period)||null):null}
+function apptKind(a){return a&&a.appointmentType==="personal"?((a.procedures&&a.procedures[0]&&a.procedures[0].kind)||"medico"):null}
 function periodOfTime(t){return String(t)<"12:00"?"manha":"tarde"}
-function blockedPeriods(date,exceptId){
-  const s=new Set();
-  appointments.forEach(a=>{if(a.date===date&&Number(a.id)!==Number(exceptId)){const p=apptPeriod(a);if(p)s.add(p)}});
-  return s;
+/* intervalo bloqueado, em minutos: [início, fim) */
+function rangeOf(period,hours,start){
+  if(period==="manha")return[420,720];
+  if(period==="tarde")return[720,1440];
+  if(period==="horas"&&hours&&start)return[toMin(start),toMin(start)+hours*60];
+  return null;
 }
-function slotBlocked(date,t,exceptId){return blockedPeriods(date,exceptId).has(periodOfTime(t))}
+function blockRange(a){const p=apptPeriod(a);if(!p)return null;const x=a.procedures[0];return rangeOf(p,x.hours,x.start||a.time)}
+function blockedRanges(date,exceptId){return appointments.filter(a=>a.date===date&&Number(a.id)!==Number(exceptId)).map(blockRange).filter(Boolean)}
+function rangeBlocked(date,r,exceptId){return !!r&&blockedRanges(date,exceptId).some(b=>r[0]<b[1]&&b[0]<r[1])}
+function slotBlocked(date,t,exceptId){const m=toMin(t);return blockedRanges(date,exceptId).some(b=>m>=b[0]&&m<b[1])}
+function blockText(a){
+  const p=apptPeriod(a);
+  if(p==="horas"){const r=blockRange(a);return r?`${fmtHour(minStr(r[0]))} às ${fmtHour(minStr(r[1]%1440))}`:"Horas"}
+  return PERIOD_LABEL[p]||"";
+}
 
-const PW_FLOW=["date","period","confirm"],PW_LABEL={date:"Data",period:"Período",confirm:"Confirmação"};
+const PW_LABEL={date:"Data",type:"Tipo",period:"Período",hours:"Duração",start:"Início",confirm:"Confirmar"};
 let pw={open:false};
+function pwFlow(){return["date","type","period",...(pw.period==="horas"?["hours","start"]:[]),"confirm"]}
+function pwRange(){return rangeOf(pw.period,pw.hours,pw.start)}
+function pwComplete(){return !!(pw.date&&pw.type&&(pw.type!=="outro"||pw.label.trim())&&pwRange())}
 function pwOpen(id){
-  const a=id?appointments.find(x=>Number(x.id)===Number(id)):null;
-  pw={open:true,step:a?"confirm":"date",date:a?a.date:null,period:a?apptPeriod(a):null,month:(a?a.date:selectedDate).slice(0,7),busy:false,editingId:a?a.id:null,fromReview:false,rec:null};
+  const a=id?appointments.find(x=>Number(x.id)===Number(id)):null,x=(a&&a.procedures&&a.procedures[0])||{};
+  const kind=a?(x.kind||"medico"):null,per=a?apptPeriod(a):null;
+  pw={open:true,step:a?"confirm":"date",date:a?a.date:null,type:kind,label:a&&kind==="outro"?(x.label||a.clientName||""):"",period:per,hours:a&&per==="horas"?(x.hours||null):null,start:a&&per==="horas"?(x.start||a.time):null,month:(a?a.date:selectedDate).slice(0,7),busy:false,editingId:a?a.id:null,fromReview:false,rec:null};
   document.body.classList.add("wiz-open");pwRender(true);
 }
 function pwClose(){
@@ -1597,25 +1621,45 @@ function pwGo(n){pw.step=n;pwRender(true)}
 function pwEdit(n){pw.fromReview=true;pwGo(n)}
 function pwBack(){
   if(pw.fromReview){pw.fromReview=false;pwGo("confirm");return}
-  pwGo(pw.step==="confirm"?"period":"date");
+  const f=pwFlow(),i=f.indexOf(pw.step);pwGo(f[Math.max(0,i-1)]);
+}
+/* depois de cada escolha: vai para a confirmação (se estiver editando e tudo preenchido) ou segue o fluxo */
+function pwAfter(){
+  if(pwComplete()&&rangeBlocked(pw.date,pwRange(),pw.editingId)){
+    toast("Esse horário já está bloqueado neste dia");pw.fromReview=false;
+    if(pw.period==="horas"){pw.start=null;pwGo("start")}else{pw.period=null;pwGo("period")}
+    return;
+  }
+  if(pw.fromReview&&pwComplete()){pw.fromReview=false;pwGo("confirm");return}
+  pw.fromReview=false;
+  const f=pwFlow(),i=f.indexOf(pw.step);pwGo(f[Math.min(f.length-1,i+1)]);
 }
 function pwMonth(n){const[Y,M]=pw.month.split("-").map(Number);pw.month=isoD(new Date(Y,M-1+n,1)).slice(0,7);pwRender()}
-function pwDate(x){
-  pw.date=x;
-  if(pw.period&&blockedPeriods(x,pw.editingId).has(pw.period)){pw.period=null;pw.fromReview=false;toast("Esse período já está bloqueado neste dia");pwGo("period");return}
-  if(pw.fromReview&&pw.period){pw.fromReview=false;pwGo("confirm");return}
-  pw.fromReview=false;pwGo("period");
+function pwDate(x){pw.date=x;pwAfter()}
+function pwType(t){pw.type=t;if(t==="medico"){pw.label="";pwAfter()}else pwRender()}
+function pwTypeNext(){
+  const el=$("pwLabel");if(el)pw.label=el.value;pw.label=pw.label.trim();
+  if(!pw.label){toast("Descreva o compromisso");return}
+  pwAfter();
 }
 function pwPeriod(p){
-  if(blockedPeriods(pw.date,pw.editingId).has(p)){toast("Esse período já está bloqueado neste dia");return}
-  pw.period=p;pw.fromReview=false;pwGo("confirm");
+  pw.period=p;if(p!=="horas"){pw.hours=null;pw.start=null}
+  pwAfter();
+}
+function pwHours(h){
+  pw.hours=h;if(pw.start&&toMin(pw.start)+h*60>1440)pw.start=null;
+  pwAfter();
+}
+function pwStart(t){
+  if(rangeBlocked(pw.date,[toMin(t),toMin(t)+pw.hours*60],pw.editingId)){toast("Esse horário já está bloqueado neste dia");return}
+  pw.start=t;pwAfter();
 }
 async function pwSave(force){
   if(pw.busy)return;
-  const date=pw.date,period=pw.period;
-  if(!date||!period){toast("Faltou alguma informação");return}
-  if(blockedPeriods(date,pw.editingId).has(period)){toast("Esse período já está bloqueado neste dia");return}
-  const conflicts=appointments.filter(a=>a.date===date&&Number(a.id)!==Number(pw.editingId)&&a.appointmentType!=="personal"&&periodOfTime(a.time)===period).length;
+  if(!pwComplete()){toast("Faltou alguma informação");return}
+  const date=pw.date,period=pw.period,range=pwRange();
+  if(rangeBlocked(date,range,pw.editingId)){toast("Esse horário já está bloqueado neste dia");return}
+  const conflicts=appointments.filter(a=>a.date===date&&Number(a.id)!==Number(pw.editingId)&&a.appointmentType!=="personal"&&toMin(a.time)>=range[0]&&toMin(a.time)<range[1]).length;
   if(conflicts&&force!==true){
     openSheet(`<h3>Já existe atendimento</h3><p>Há ${conflicts} atendimento${conflicts>1?"s":""} marcado${conflicts>1?"s":""} neste período. Eles continuam na agenda. Deseja bloquear mesmo assim?</p>
     <button class="btn full" onclick="closeSheet();pwSave(true)">Sim, bloquear mesmo assim</button><button class="btn sec full" onclick="closeSheet()">Voltar</button>`);
@@ -1624,7 +1668,11 @@ async function pwSave(force){
   pw.busy=true;
   const wasEditing=pw.editingId,tmpId=wasEditing||Date.now();
   const old=wasEditing?appointments.find(a=>Number(a.id)===Number(wasEditing)):null;
-  const rec={id:tmpId,clientName:(old&&old.clientName)||"Médico",date,time:period==="manha"?"07:00":"12:00",notes:(old&&old.notes)||"",appointmentType:"personal",procedures:[{period}],total:0};
+  const item={period,kind:pw.type};
+  if(pw.type==="outro")item.label=pw.label.trim();
+  if(period==="horas"){item.hours=pw.hours;item.start=pw.start}
+  const time=period==="manha"?"07:00":period==="tarde"?"12:00":pw.start;
+  const rec={id:tmpId,clientName:pw.type==="outro"?pw.label.trim():"Médico",date,time,notes:(old&&old.notes)||"",appointmentType:"personal",procedures:[item],total:0};
   appointments=wasEditing?appointments.map(a=>Number(a.id)===Number(wasEditing)?rec:a):[...appointments,rec];
   selectedDate=date;view="day";
   pw.rec=rec;pw.busy=false;pw.step="done";pwRender(true);
@@ -1634,48 +1682,82 @@ async function pwSave(force){
   if(r.error){showError(r.error);await reloadSchedules();return}
   if(!wasEditing&&r.data&&r.data[0]){appointments=appointments.map(a=>a.id===tmpId?{...a,id:r.data[0].id}:a)}
 }
+function pwKindText(){return pw.type==="outro"?"Outro compromisso":"Médico"}
+function pwBlockText(){
+  if(pw.period==="manha")return"Manhã inteira";
+  if(pw.period==="tarde")return"Tarde inteira";
+  return pw.period==="horas"?"Duração específica":"-";
+}
 function pwRender(reset){
   const el=$("pw");if(!pw.open){el.style.display="none";return}
-  const oldTop=el.querySelector(".wz-body")?.scrollTop||0,s=pw.step,idx=PW_FLOW.indexOf(s);
+  const oldTop=el.querySelector(".wz-body")?.scrollTop||0,s=pw.step,flow=pwFlow(),idx=flow.indexOf(s);
   const back=`<button class="btn sec" onclick="pwBack()">‹ Voltar</button>`;
   let h="",f="",col=false;
-  const ctx=pw.date&&s!=="date"?`<div class="wz-ctx"><span class="chip" style="margin:0">📅 ${shortDate(pw.date)}</span></div>`:"";
+  const chips=[];
+  if(pw.date&&s!=="date")chips.push(`📅 ${shortDate(pw.date)}`);
+  if(s==="start"&&pw.hours)chips.push(`⏳ ${pw.hours} horas`);
+  const ctx=chips.length?`<div class="wz-ctx">${chips.map(x=>`<span class="chip" style="margin:0">${x}</span>`).join("")}</div>`:"";
   if(s==="date"){
     const[Y,M]=pw.month.split("-").map(Number),first=new Date(Y,M-1,1),n=new Date(Y,M,0).getDate();
     let g=["Seg","Ter","Qua","Qui","Sex","Sáb","Dom"].map(x=>`<div class="mh">${x}</div>`).join("")+Array.from({length:(first.getDay()+6)%7},()=>`<div class="mc off"></div>`).join("");
     for(let i=1;i<=n;i++){const x=`${Y}-${pad(M)}-${pad(i)}`,c=appointments.filter(a=>a.date===x).length;g+=`<button class="mc ${x===todayISO()?"today":""} ${x===pw.date?"on":""}" onclick="pwDate('${x}')">${i}${c?`<i>${c}</i>`:""}</button>`}
-    h=`<div class="wz-ic">🩺</div><h2>Qual o dia do compromisso?</h2><p class="wz-sub">Toque no dia desejado.</p>
+    h=`<div class="wz-ic">📌</div><h2>Qual o dia do compromisso?</h2><p class="wz-sub">Toque no dia desejado.</p>
     <div class="row" style="margin-bottom:12px"><button class="btn sec" onclick="pwDate(todayISO())">Hoje</button><button class="btn sec" onclick="pwDate(addDays(todayISO(),1))">Amanhã</button></div>
     <div class="nav2"><button onclick="pwMonth(-1)" aria-label="Mês anterior">‹</button><div class="ttl">${MONTHS[M-1]} de ${Y}</div><button onclick="pwMonth(1)" aria-label="Próximo mês">›</button></div><div class="mgrid">${g}</div>`;
     f=`<button class="btn sec" onclick="pwCancel()">Cancelar</button>`;
-  }else if(s==="period"){
-    const bl=blockedPeriods(pw.date,pw.editingId);
-    h=`<div class="wz-ic">🕐</div><h2>Em qual período?</h2><p class="wz-sub">O período escolhido ficará todo bloqueado.</p>${ctx}
+  }else if(s==="type"){
+    const sel=t=>pw.type===t?"box-shadow:0 0 0 3px var(--accent)":"";
+    h=`<div class="wz-ic">📌</div><h2>Que tipo de compromisso?</h2><p class="wz-sub">Escolha uma opção.</p>${ctx}
     <div class="hub" style="margin-top:16px">
-      <button class="hub-btn" onclick="pwPeriod('manha')"><span class="hi">🌅</span><span><b>Manhã</b><small>${bl.has("manha")?"Já bloqueada neste dia":"Bloqueia a manhã inteira"}</small></span></button>
-      <button class="hub-btn" onclick="pwPeriod('tarde')"><span class="hi">🌇</span><span><b>Tarde</b><small>${bl.has("tarde")?"Já bloqueada neste dia":"Bloqueia a tarde inteira"}</small></span></button>
+      <button class="hub-btn" style="${sel("medico")}" onclick="pwType('medico')"><span class="hi">🩺</span><span><b>Médico</b><small>Consulta, exame...</small></span></button>
+      <button class="hub-btn" style="${sel("outro")}" onclick="pwType('outro')"><span class="hi">📌</span><span><b>Outro compromisso</b><small>Reunião, viagem, família...</small></span></button>
+    </div>
+    ${pw.type==="outro"?`<p class="lbl" style="margin-top:18px">Descreva o compromisso</p><input id="pwLabel" maxlength="60" placeholder="Ex.: reunião, viagem, compromisso familiar" value="${esc(pw.label)}" oninput="pw.label=this.value" onkeydown="if(event.key==='Enter')pwTypeNext()">`:""}`;
+    f=back+(pw.type==="outro"?`<button class="btn go" onclick="pwTypeNext()">Avançar ›</button>`:"");
+  }else if(s==="period"){
+    const bm=rangeBlocked(pw.date,[420,720],pw.editingId),bt=rangeBlocked(pw.date,[720,1440],pw.editingId);
+    h=`<div class="wz-ic">🕐</div><h2>O que deseja bloquear?</h2><p class="wz-sub">Escolha o período da agenda.</p>${ctx}
+    <div class="hub" style="margin-top:16px">
+      <button class="hub-btn" onclick="pwPeriod('manha')"><span class="hi">🌅</span><span><b>Manhã</b><small>${bm?"Já há bloqueio neste período":"Bloqueia a manhã inteira"}</small></span></button>
+      <button class="hub-btn" onclick="pwPeriod('tarde')"><span class="hi">🌇</span><span><b>Tarde</b><small>${bt?"Já há bloqueio neste período":"Bloqueia a tarde inteira"}</small></span></button>
+      <button class="hub-btn" onclick="pwPeriod('horas')"><span class="hi">⏳</span><span><b>Duração específica</b><small>Escolha quantas horas bloquear</small></span></button>
     </div>`;
     f=back;
+  }else if(s==="hours"){
+    h=`<div class="wz-ic">⏳</div><h2>Quantas horas bloquear?</h2><p class="wz-sub">Em seguida você escolhe a partir de que horas.</p>${ctx}
+    <div class="hub" style="margin-top:16px">${[2,3,4].map(n=>`<button class="hub-btn" style="${pw.hours===n?"box-shadow:0 0 0 3px var(--accent)":""}" onclick="pwHours(${n})"><span class="hi">⏳</span><span><b>${n} horas</b></span></button>`).join("")}</div>`;
+    f=back;
+  }else if(s==="start"){
+    const ts=[];for(let m=420;m<=1230;m+=30)if(m+pw.hours*60<=1440)ts.push(m);
+    h=`<div class="wz-ic">⏰</div><h2>A partir de que horas?</h2><p class="wz-sub">A agenda ficará bloqueada por ${pw.hours} horas a partir do horário escolhido.</p>${ctx}
+    <div class="wz-slots">${ts.map(m=>{const t=minStr(m),bl=rangeBlocked(pw.date,[m,m+pw.hours*60],pw.editingId),cur=t===pw.start;return `<button class="wz-slot ${cur?"on":""} ${bl?"busy":""}" onclick="pwStart('${t}')">${t}${bl?"<small>bloqueado</small>":""}</button>`}).join("")}</div>`;
+    f=back;
   }else if(s==="confirm"){
-    h=`<div class="wz-ic">🩺</div><h2>Está tudo certo com o compromisso?</h2><p class="wz-sub">Confira as informações abaixo.</p>
+    const hr=pw.period==="horas";
+    h=`<div class="wz-ic">📌</div><h2>Está tudo certo com o compromisso?</h2><p class="wz-sub">Confira as informações abaixo.</p>
     <div class="wz-card">
       <div class="wz-r"><span>📅 Data</span><b>${pw.date?longDate(pw.date):"-"}</b><button onclick="pwEdit('date')">Alterar</button></div>
-      <div class="wz-r"><span>🕐 Período</span><b>${pw.period?PERIOD_LABEL[pw.period]:"-"}</b><button onclick="pwEdit('period')">Alterar</button></div>
+      <div class="wz-r"><span>📌 Tipo</span><b>${pw.type?pwKindText():"-"}</b><button onclick="pwEdit('type')">Alterar</button></div>
+      ${pw.type==="outro"?`<div class="wz-r"><span>📝 Compromisso</span><b>${esc(pw.label)}</b><button onclick="pwEdit('type')">Alterar</button></div>`:""}
+      <div class="wz-r"><span>🕐 Bloqueio</span><b>${pwBlockText()}</b><button onclick="pwEdit('period')">Alterar</button></div>
+      ${hr?`<div class="wz-r"><span>⏳ Duração</span><b>${pw.hours?pw.hours+" horas":"-"}</b><button onclick="pwEdit('hours')">Alterar</button></div>
+      <div class="wz-r"><span>⏰ Horário</span><b>${pw.start&&pw.hours?fmtHour(pw.start)+" às "+fmtHour(minStr((toMin(pw.start)+pw.hours*60)%1440)):"-"}</b><button onclick="pwEdit('start')">Alterar</button></div>`:""}
     </div>
-    <p class="wz-sub" style="margin-top:14px">Nenhuma cliente poderá ser agendada neste período.</p>`;
+    <p class="wz-sub" style="margin-top:14px">Nenhuma cliente poderá ser agendada durante o bloqueio.</p>`;
     f=`<button class="btn green" onclick="pwSave()">✓ Salvar compromisso</button><button class="btn sec" onclick="pwBack()">‹ Voltar para editar</button>`;col=true;
   }else{
-    const r=pw.rec;
+    const r=pw.rec,p=apptPeriod(r);
     h=`<div class="wz-ok">✓</div><h2>Compromisso salvo!</h2>
-    <div class="wz-card" style="margin:16px 0 12px"><div class="wz-r"><span>📅 Data</span><b>${longDate(r.date)}</b></div><div class="wz-r"><span>🕐 Período</span><b>${PERIOD_LABEL[apptPeriod(r)]}</b></div></div>
-    <p class="wz-sub">Esse período está bloqueado na agenda.</p>`;
+    <div class="wz-card" style="margin:16px 0 12px"><div class="wz-r"><span>📅 Data</span><b>${longDate(r.date)}</b></div><div class="wz-r"><span>📌 Compromisso</span><b>${esc(r.clientName)}</b></div><div class="wz-r"><span>🕐 Bloqueio</span><b>${p==="horas"?blockText(r)+" ("+r.procedures[0].hours+" horas)":blockText(r)}</b></div></div>
+    <p class="wz-sub">Esse horário está bloqueado na agenda.</p>`;
     f=`<button class="btn go" onclick="pwClose()">Voltar para a agenda</button>`;col=true;
   }
-  const top=s==="done"?"Tudo pronto!":`Passo ${idx+1} de ${PW_FLOW.length}`;
-  const prog=s!=="done"?`<div class="wz-prog">${PW_FLOW.map((n,i)=>`<div class="wz-s ${i<idx?"ok":i===idx?"now":""}"><div></div><span>${PW_LABEL[n]}</span></div>`).join("")}</div>`:"";
+  const top=s==="done"?"Tudo pronto!":`Passo ${idx+1} de ${flow.length}`;
+  const prog=s!=="done"?`<div class="wz-prog">${flow.map((n,i)=>`<div class="wz-s ${i<idx?"ok":i===idx?"now":""}"><div></div><span>${PW_LABEL[n]}</span></div>`).join("")}</div>`:"";
   el.innerHTML=`<div class="wz-in"><div class="wz-top"><span>${top}</span><button class="wz-x" aria-label="Fechar" onclick="pwCancel()">✕</button></div>${prog}</div><div class="wz-body"><div class="wz-in">${h}</div></div><div class="wz-foot"><div class="wz-in ${col?"col":""}">${f}</div></div>`;
   el.style.display="flex";
   el.querySelector(".wz-body").scrollTop=reset?0:oldTop;
+  if(s==="type"&&pw.type==="outro"&&!reset){const i=$("pwLabel");if(i)i.focus()}
 }
 </script>
 </body>
