@@ -1301,8 +1301,6 @@ async function confirmImport(){
   sel.forEach(c=>hidden.delete(normalizeText(fullName(c))));saveHidden();
   closeSheet();toast(`${sel.length} clientes importadas`);renderAll();
 }
-clearForm();
-loadData();
 
 
 /* ===== Anti-zoom ===== */
@@ -1759,6 +1757,10 @@ function pwRender(reset){
   el.querySelector(".wz-body").scrollTop=reset?0:oldTop;
   if(s==="type"&&pw.type==="outro"&&!reset){const i=$("pwLabel");if(i)i.focus()}
 }
+
+/* ===== Inicialização: fica no final, depois de todas as declarações ===== */
+clearForm();
+loadData();
 </script>
 </body>
 </html>
